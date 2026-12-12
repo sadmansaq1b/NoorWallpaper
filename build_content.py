@@ -299,6 +299,8 @@ def build():
 
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252 and choke on Arabic
     o = build()
     for a in o["ayat"]:
         print(a["id"], a["ref"], "|", a["arabic"])

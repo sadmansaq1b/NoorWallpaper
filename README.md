@@ -3,6 +3,17 @@
 Every day, a new wallpaper with one ayah (Arabic and English) and one hadith.
 The picks follow the Hijri date and your mood. Windows only, no admin rights needed.
 
+![Preview](previews/preview_2026-11-27_anxious.png)
+
+- 61 ayat and 49 ahadith, tagged by mood and occasion (Jumu'ah, Ayyam al-Bid, Ramadan,
+  the last ten nights, both Eids, Arafah, Muharram, Ashura and more)
+- Arabic is pulled from a verified Uthmani text by reference, never typed by hand
+- Idles at about 0% CPU and 20 MB of RAM. No tray icon, no sound
+
+## Download
+Click **Code → Download ZIP** on GitHub and unzip it somewhere permanent (for example
+`Documents\NoorWallpaper`), or `git clone` it.
+
 ## Install
 1. Install Python 3.10+ from https://www.python.org/downloads/windows/ and tick "Add python.exe to PATH".
 2. Double-click `install.bat`. It installs the libraries, adds the engine to Startup,
@@ -19,6 +30,9 @@ Put `.jpg`, `.png` or `.webp` photos in the `backgrounds` folder. The engine pic
 per day and never repeats the previous day's photo. It darkens the text side so the text stays
 readable. Leave the folder empty to use the generated backgrounds.
 
+No photos ship with the repo. [backgrounds/README.md](backgrounds/README.md) lists the set the
+author uses, with links to the photographers' pages.
+
 ## Settings (`config.json`)
 | key | default | meaning |
 |---|---|---|
@@ -31,6 +45,8 @@ readable. Leave the folder empty to use the generated backgrounds.
 Changes take effect at the next check. To apply one immediately, run `python engine.py -once`.
 
 ## Adding content
+Full details, rules and examples are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 - **Ayah:** add an entry to `AYAT` in `build_content.py`: the reference (surah, ayah, optional
   word range), your English meaning, and tags. Then run `python build_content.py`. The Arabic comes
   from `quran.json`. Never type it into `content.json` by hand.
@@ -47,3 +63,13 @@ python engine.py -once                         # render and set today's wallpape
 ```
 Rendered wallpapers (the last 3 are kept) and `engine.log` are in `%LOCALAPPDATA%\NoorWallpaper\`.
 `state.json` (current mood and shuffle) is in this folder.
+
+## Contributing
+Pull requests are welcome, especially corrections to hadith references and English meanings.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. CI checks that `content.json` is built from
+`quran.json` and that every ayah renders.
+
+## Licence
+Code: [MIT](LICENSE). Quran text and content: CC BY-SA 4.0, from
+[risan/quran-json](https://github.com/risan/quran-json) (Arabic text via quranenc.com).
+Fonts: SIL OFL 1.1. Details in [NOTICE.md](NOTICE.md).

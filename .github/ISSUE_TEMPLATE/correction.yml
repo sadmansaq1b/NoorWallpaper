@@ -1,0 +1,25 @@
+name: Hadith / ayah correction
+description: A reference, wording or meaning that looks wrong
+labels: [content]
+body:
+  - type: input
+    id: item
+    attributes:
+      label: Which item?
+      description: The id from content.json (e.g. h12 or a07), or the reference shown on the wallpaper
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong?
+      description: Quote what the wallpaper shows and what it should be
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: A sunnah.com or quran.com link, or a book and page
+    validations:
+      required: true

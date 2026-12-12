@@ -1,0 +1,22 @@
+name: Bug
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you saw instead
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and screen resolution
+      placeholder: Windows 11 23H2, 2560x1440 at 125%
+  - type: textarea
+    id: log
+    attributes:
+      label: engine.log
+      description: The last lines of %LOCALAPPDATA%\NoorWallpaper\engine.log
+      render: text
