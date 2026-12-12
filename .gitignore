@@ -1,0 +1,7 @@
+# personal / runtime
+state.json
+backgrounds/*
+!backgrounds/.gitkeep
+__pycache__/
+*.pyc
+*.tmp

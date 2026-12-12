@@ -1,0 +1,4 @@
+pillow
+hijridate
+uharfbuzz
+freetype-py

@@ -1,0 +1,7 @@
+{
+  "hijri_offset": -1,
+  "text_side": "right",
+  "backgrounds_dir": "backgrounds",
+  "check_interval_minutes": 10,
+  "mood_resets_daily": true
+}

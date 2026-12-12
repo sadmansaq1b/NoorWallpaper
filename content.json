@@ -1,0 +1,1068 @@
+{
+  "ayat": [
+    {
+      "id": "a01",
+      "arabic": "فَإِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرًا إِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرٗا",
+      "meaning": "So surely with hardship comes ease. Surely with hardship comes ease.",
+      "ref": "Surah Ash-Sharh 94:5–6",
+      "tags": [
+        "anxious",
+        "overwhelmed",
+        "sad",
+        "hopeful",
+        "general"
+      ]
+    },
+    {
+      "id": "a02",
+      "arabic": "فَإِذَا فَرَغۡتَ فَٱنصَبۡ وَإِلَىٰ رَبِّكَ فَٱرۡغَب",
+      "meaning": "So when you are free, keep striving, and turn to your Lord with longing.",
+      "ref": "Surah Ash-Sharh 94:7–8",
+      "tags": [
+        "driven",
+        "unmotivated",
+        "general"
+      ]
+    },
+    {
+      "id": "a03",
+      "arabic": "لَا يُكَلِّفُ ٱللَّهُ نَفۡسًا إِلَّا وُسۡعَهَا",
+      "meaning": "Allah does not burden a soul beyond what it can bear.",
+      "ref": "Surah Al-Baqarah 2:286 (part)",
+      "tags": [
+        "overwhelmed",
+        "anxious",
+        "general"
+      ]
+    },
+    {
+      "id": "a04",
+      "arabic": "وَمَن يَتَّقِ ٱللَّهَ يَجۡعَل لَّهُۥ مَخۡرَجٗا وَيَرۡزُقۡهُ مِنۡ حَيۡثُ لَا يَحۡتَسِبُۚ وَمَن يَتَوَكَّلۡ عَلَى ٱللَّهِ فَهُوَ حَسۡبُهُۥٓ",
+      "meaning": "Whoever is mindful of Allah, He makes a way out for him, and provides for him from where he never expected. Whoever relies on Allah, He is enough for him.",
+      "ref": "Surah At-Talaq 65:2–3 (part)",
+      "tags": [
+        "rizq",
+        "anxious",
+        "hopeful",
+        "general"
+      ]
+    },
+    {
+      "id": "a05",
+      "arabic": "أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ",
+      "meaning": "Truly, in the remembrance of Allah do hearts find rest.",
+      "ref": "Surah Ar-Ra'd 13:28 (part)",
+      "tags": [
+        "anxious",
+        "sad",
+        "overwhelmed",
+        "general"
+      ]
+    },
+    {
+      "id": "a06",
+      "arabic": "قُلۡ يَٰعِبَادِيَ ٱلَّذِينَ أَسۡرَفُواْ عَلَىٰٓ أَنفُسِهِمۡ لَا تَقۡنَطُواْ مِن رَّحۡمَةِ ٱللَّهِ",
+      "meaning": "Say: O My servants who have wronged themselves, do not despair of the mercy of Allah.",
+      "ref": "Surah Az-Zumar 39:53 (part)",
+      "tags": [
+        "sad",
+        "hopeful",
+        "general"
+      ]
+    },
+    {
+      "id": "a07",
+      "arabic": "فَٱذۡكُرُونِيٓ أَذۡكُرۡكُمۡ وَٱشۡكُرُواْ لِي وَلَا تَكۡفُرُونِ",
+      "meaning": "So remember Me; I will remember you. Be grateful to Me, and do not be ungrateful.",
+      "ref": "Surah Al-Baqarah 2:152",
+      "tags": [
+        "grateful",
+        "lonely",
+        "general"
+      ]
+    },
+    {
+      "id": "a08",
+      "arabic": "وَلَا تَهِنُواْ وَلَا تَحۡزَنُواْ وَأَنتُمُ ٱلۡأَعۡلَوۡنَ إِن كُنتُم مُّؤۡمِنِينَ",
+      "meaning": "Do not lose heart and do not grieve, for you will be uppermost if you are believers.",
+      "ref": "Surah Ali 'Imran 3:139",
+      "tags": [
+        "sad",
+        "unmotivated",
+        "hopeful"
+      ]
+    },
+    {
+      "id": "a09",
+      "arabic": "وَلَا تَاْيۡـَٔسُواْ مِن رَّوۡحِ ٱللَّهِ",
+      "meaning": "And do not lose hope in the relief that comes from Allah.",
+      "ref": "Surah Yusuf 12:87 (part)",
+      "tags": [
+        "sad",
+        "hopeful",
+        "anxious"
+      ]
+    },
+    {
+      "id": "a10",
+      "arabic": "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَىٰ وَلَلۡأٓخِرَةُ خَيۡرٞ لَّكَ مِنَ ٱلۡأُولَىٰ وَلَسَوۡفَ يُعۡطِيكَ رَبُّكَ فَتَرۡضَىٰٓ",
+      "meaning": "Your Lord has not abandoned you, nor is He displeased. The Hereafter is better for you than this first life, and your Lord will give you, and you will be content.",
+      "ref": "Surah Ad-Duhaa 93:3–5",
+      "tags": [
+        "sad",
+        "lonely",
+        "hopeful"
+      ]
+    },
+    {
+      "id": "a11",
+      "arabic": "يَـٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُواْ ٱسۡتَعِينُواْ بِٱلصَّبۡرِ وَٱلصَّلَوٰةِۚ إِنَّ ٱللَّهَ مَعَ ٱلصَّـٰبِرِينَ",
+      "meaning": "O you who believe, seek help through patience and prayer. Allah is with those who are patient.",
+      "ref": "Surah Al-Baqarah 2:153",
+      "tags": [
+        "overwhelmed",
+        "anxious",
+        "general"
+      ]
+    },
+    {
+      "id": "a12",
+      "arabic": "وَٱسۡتَعِينُواْ بِٱلصَّبۡرِ وَٱلصَّلَوٰةِ",
+      "meaning": "And seek help through patience and prayer.",
+      "ref": "Surah Al-Baqarah 2:45 (part)",
+      "tags": [
+        "overwhelmed",
+        "sad"
+      ]
+    },
+    {
+      "id": "a13",
+      "arabic": "وَٱلَّذِينَ جَٰهَدُواْ فِينَا لَنَهۡدِيَنَّهُمۡ سُبُلَنَاۚ وَإِنَّ ٱللَّهَ لَمَعَ ٱلۡمُحۡسِنِينَ",
+      "meaning": "Those who strive for Us, We will surely guide them to Our ways. Allah is with those who do good.",
+      "ref": "Surah Al-'Ankabut 29:69",
+      "tags": [
+        "driven",
+        "unmotivated",
+        "general"
+      ]
+    },
+    {
+      "id": "a14",
+      "arabic": "وَأَن لَّيۡسَ لِلۡإِنسَٰنِ إِلَّا مَا سَعَىٰ",
+      "meaning": "A person gets nothing except what he strives for.",
+      "ref": "Surah An-Najm 53:39",
+      "tags": [
+        "driven",
+        "unmotivated",
+        "general"
+      ]
+    },
+    {
+      "id": "a15",
+      "arabic": "إِنَّ ٱللَّهَ لَا يُغَيِّرُ مَا بِقَوۡمٍ حَتَّىٰ يُغَيِّرُواْ مَا بِأَنفُسِهِمۡ",
+      "meaning": "Allah does not change the condition of a people until they change what is within themselves.",
+      "ref": "Surah Ar-Ra'd 13:11 (part)",
+      "tags": [
+        "driven",
+        "unmotivated"
+      ]
+    },
+    {
+      "id": "a16",
+      "arabic": "فَإِذَا عَزَمۡتَ فَتَوَكَّلۡ عَلَى ٱللَّهِۚ إِنَّ ٱللَّهَ يُحِبُّ ٱلۡمُتَوَكِّلِينَ",
+      "meaning": "Once you have decided, put your trust in Allah. Allah loves those who trust in Him.",
+      "ref": "Surah Ali 'Imran 3:159 (part)",
+      "tags": [
+        "driven",
+        "anxious"
+      ]
+    },
+    {
+      "id": "a17",
+      "arabic": "قُل لَّن يُصِيبَنَآ إِلَّا مَا كَتَبَ ٱللَّهُ لَنَا هُوَ مَوۡلَىٰنَا",
+      "meaning": "Say: Nothing will ever befall us except what Allah has written for us. He is our Protector.",
+      "ref": "Surah At-Tawbah 9:51 (part)",
+      "tags": [
+        "anxious",
+        "rizq"
+      ]
+    },
+    {
+      "id": "a18",
+      "arabic": "حَسۡبُنَا ٱللَّهُ وَنِعۡمَ ٱلۡوَكِيلُ",
+      "meaning": "Allah is sufficient for us, and He is the best One to rely on.",
+      "ref": "Surah Ali 'Imran 3:173 (part)",
+      "tags": [
+        "anxious",
+        "overwhelmed",
+        "rizq"
+      ]
+    },
+    {
+      "id": "a19",
+      "arabic": "وَعَسَىٰٓ أَن تَكۡرَهُواْ شَيۡـٔٗا وَهُوَ خَيۡرٞ لَّكُمۡ",
+      "meaning": "Perhaps you dislike something while it is good for you.",
+      "ref": "Surah Al-Baqarah 2:216 (part)",
+      "tags": [
+        "sad",
+        "hopeful"
+      ]
+    },
+    {
+      "id": "a20",
+      "arabic": "لَئِن شَكَرۡتُمۡ لَأَزِيدَنَّكُمۡ",
+      "meaning": "If you are grateful, I will surely give you more.",
+      "ref": "Surah Ibrahim 14:7 (part)",
+      "tags": [
+        "grateful",
+        "rizq",
+        "general"
+      ]
+    },
+    {
+      "id": "a21",
+      "arabic": "وَإِن تَعُدُّواْ نِعۡمَةَ ٱللَّهِ لَا تُحۡصُوهَآ",
+      "meaning": "If you tried to count the blessings of Allah, you could never number them.",
+      "ref": "Surah An-Nahl 16:18 (part)",
+      "tags": [
+        "grateful",
+        "general"
+      ]
+    },
+    {
+      "id": "a22",
+      "arabic": "فَبِأَيِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+      "meaning": "So which of the favours of your Lord will you deny?",
+      "ref": "Surah Ar-Rahman 55:13",
+      "tags": [
+        "grateful"
+      ]
+    },
+    {
+      "id": "a23",
+      "arabic": "رَبِّ ٱشۡرَحۡ لِي صَدۡرِي وَيَسِّرۡ لِيٓ أَمۡرِي وَٱحۡلُلۡ عُقۡدَةٗ مِّن لِّسَانِي يَفۡقَهُواْ قَوۡلِي",
+      "meaning": "My Lord, expand my chest for me, make my task easy for me, and untie the knot from my tongue, so they understand what I say.",
+      "ref": "Surah Taha 20:25–28 (part)",
+      "tags": [
+        "overwhelmed",
+        "anxious",
+        "driven"
+      ]
+    },
+    {
+      "id": "a24",
+      "arabic": "لَّآ إِلَٰهَ إِلَّآ أَنتَ سُبۡحَٰنَكَ إِنِّي كُنتُ مِنَ ٱلظَّـٰلِمِينَ",
+      "meaning": "There is no god but You. Glory be to You. I have truly been among the wrongdoers.",
+      "ref": "Surah Al-Anbya 21:87 (part)",
+      "tags": [
+        "anxious",
+        "sad",
+        "overwhelmed"
+      ]
+    },
+    {
+      "id": "a25",
+      "arabic": "وَنَحۡنُ أَقۡرَبُ إِلَيۡهِ مِنۡ حَبۡلِ ٱلۡوَرِيدِ",
+      "meaning": "And We are closer to him than his jugular vein.",
+      "ref": "Surah Qaf 50:16 (part)",
+      "tags": [
+        "lonely",
+        "general"
+      ]
+    },
+    {
+      "id": "a26",
+      "arabic": "وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌۖ أُجِيبُ دَعۡوَةَ ٱلدَّاعِ إِذَا دَعَانِ",
+      "meaning": "When My servants ask you about Me, I am near. I answer the call of the caller when he calls on Me.",
+      "ref": "Surah Al-Baqarah 2:186 (part)",
+      "tags": [
+        "lonely",
+        "hopeful",
+        "ramadan",
+        "last_ten"
+      ]
+    },
+    {
+      "id": "a27",
+      "arabic": "لَا تَحۡزَنۡ إِنَّ ٱللَّهَ مَعَنَا",
+      "meaning": "Do not grieve; Allah is with us.",
+      "ref": "Surah At-Tawbah 9:40 (part)",
+      "tags": [
+        "lonely",
+        "sad",
+        "anxious"
+      ]
+    },
+    {
+      "id": "a28",
+      "arabic": "قَالَ لَا تَخَافَآۖ إِنَّنِي مَعَكُمَآ أَسۡمَعُ وَأَرَىٰ",
+      "meaning": "He said: Do not fear. I am with you both, hearing and seeing.",
+      "ref": "Surah Taha 20:46",
+      "tags": [
+        "anxious",
+        "lonely"
+      ]
+    },
+    {
+      "id": "a29",
+      "arabic": "وَهُوَ مَعَكُمۡ أَيۡنَ مَا كُنتُمۡ",
+      "meaning": "And He is with you wherever you are.",
+      "ref": "Surah Al-Hadid 57:4 (part)",
+      "tags": [
+        "lonely"
+      ]
+    },
+    {
+      "id": "a30",
+      "arabic": "وَلَقَدۡ نَعۡلَمُ أَنَّكَ يَضِيقُ صَدۡرُكَ بِمَا يَقُولُونَ فَسَبِّحۡ بِحَمۡدِ رَبِّكَ وَكُن مِّنَ ٱلسَّـٰجِدِينَ",
+      "meaning": "We know your chest tightens because of what they say. So glorify your Lord with His praise and be among those who prostrate.",
+      "ref": "Surah Al-Hijr 15:97–98",
+      "tags": [
+        "sad",
+        "angry"
+      ]
+    },
+    {
+      "id": "a31",
+      "arabic": "وَٱلۡكَٰظِمِينَ ٱلۡغَيۡظَ وَٱلۡعَافِينَ عَنِ ٱلنَّاسِۗ وَٱللَّهُ يُحِبُّ ٱلۡمُحۡسِنِينَ",
+      "meaning": "Those who hold back their anger and pardon people. Allah loves those who do good.",
+      "ref": "Surah Ali 'Imran 3:134 (part)",
+      "tags": [
+        "angry"
+      ]
+    },
+    {
+      "id": "a32",
+      "arabic": "ٱدۡفَعۡ بِٱلَّتِي هِيَ أَحۡسَنُ فَإِذَا ٱلَّذِي بَيۡنَكَ وَبَيۡنَهُۥ عَدَٰوَةٞ كَأَنَّهُۥ وَلِيٌّ حَمِيمٞ",
+      "meaning": "Repel evil with what is better, and the one with whom you had enmity becomes like a close friend.",
+      "ref": "Surah Fussilat 41:34 (part)",
+      "tags": [
+        "angry"
+      ]
+    },
+    {
+      "id": "a33",
+      "arabic": "وَلَمَن صَبَرَ وَغَفَرَ إِنَّ ذَٰلِكَ لَمِنۡ عَزۡمِ ٱلۡأُمُورِ",
+      "meaning": "Whoever is patient and forgives, that is truly a matter of great resolve.",
+      "ref": "Surah Ash-Shuraa 42:43",
+      "tags": [
+        "angry"
+      ]
+    },
+    {
+      "id": "a34",
+      "arabic": "خُذِ ٱلۡعَفۡوَ وَأۡمُرۡ بِٱلۡعُرۡفِ وَأَعۡرِضۡ عَنِ ٱلۡجَٰهِلِينَ",
+      "meaning": "Hold to forgiveness, command what is right, and turn away from the ignorant.",
+      "ref": "Surah Al-A'raf 7:199",
+      "tags": [
+        "angry"
+      ]
+    },
+    {
+      "id": "a35",
+      "arabic": "وَمَا مِن دَآبَّةٖ فِي ٱلۡأَرۡضِ إِلَّا عَلَى ٱللَّهِ رِزۡقُهَا",
+      "meaning": "There is no creature on earth whose provision is not upon Allah.",
+      "ref": "Surah Hud 11:6 (part)",
+      "tags": [
+        "rizq"
+      ]
+    },
+    {
+      "id": "a36",
+      "arabic": "وَفِي ٱلسَّمَآءِ رِزۡقُكُمۡ وَمَا تُوعَدُونَ",
+      "meaning": "And in the heaven is your provision, and whatever you are promised.",
+      "ref": "Surah Adh-Dhariyat 51:22",
+      "tags": [
+        "rizq"
+      ]
+    },
+    {
+      "id": "a37",
+      "arabic": "فَإِذَا قُضِيَتِ ٱلصَّلَوٰةُ فَٱنتَشِرُواْ فِي ٱلۡأَرۡضِ وَٱبۡتَغُواْ مِن فَضۡلِ ٱللَّهِ وَٱذۡكُرُواْ ٱللَّهَ كَثِيرٗا لَّعَلَّكُمۡ تُفۡلِحُونَ",
+      "meaning": "When the prayer is over, spread through the land, seek the bounty of Allah, and remember Allah often so you may succeed.",
+      "ref": "Surah Al-Jumu'ah 62:10",
+      "tags": [
+        "friday",
+        "rizq",
+        "driven"
+      ]
+    },
+    {
+      "id": "a38",
+      "arabic": "يَـٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوٓاْ إِذَا نُودِيَ لِلصَّلَوٰةِ مِن يَوۡمِ ٱلۡجُمُعَةِ فَٱسۡعَوۡاْ إِلَىٰ ذِكۡرِ ٱللَّهِ وَذَرُواْ ٱلۡبَيۡعَ",
+      "meaning": "O you who believe, when the call to prayer is made on Friday, hasten to the remembrance of Allah and leave off trade.",
+      "ref": "Surah Al-Jumu'ah 62:9 (part)",
+      "tags": [
+        "friday"
+      ]
+    },
+    {
+      "id": "a39",
+      "arabic": "رَبَّنَآ ءَاتِنَا مِن لَّدُنكَ رَحۡمَةٗ وَهَيِّئۡ لَنَا مِنۡ أَمۡرِنَا رَشَدٗا",
+      "meaning": "Our Lord, grant us mercy from Yourself and set our affair on the right course.",
+      "ref": "Surah Al-Kahf 18:10 (part)",
+      "tags": [
+        "friday",
+        "overwhelmed",
+        "anxious"
+      ]
+    },
+    {
+      "id": "a40",
+      "arabic": "ٱلۡمَالُ وَٱلۡبَنُونَ زِينَةُ ٱلۡحَيَوٰةِ ٱلدُّنۡيَاۖ وَٱلۡبَٰقِيَٰتُ ٱلصَّـٰلِحَٰتُ خَيۡرٌ عِندَ رَبِّكَ ثَوَابٗا وَخَيۡرٌ أَمَلٗا",
+      "meaning": "Wealth and children are the adornment of this worldly life, but lasting good deeds are better with your Lord in reward and better in hope.",
+      "ref": "Surah Al-Kahf 18:46",
+      "tags": [
+        "friday",
+        "general"
+      ]
+    },
+    {
+      "id": "a41",
+      "arabic": "إِنَّ ٱللَّهَ وَمَلَـٰٓئِكَتَهُۥ يُصَلُّونَ عَلَى ٱلنَّبِيِّۚ يَـٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُواْ صَلُّواْ عَلَيۡهِ وَسَلِّمُواْ تَسۡلِيمًا",
+      "meaning": "Allah and His angels send blessings upon the Prophet. O you who believe, send blessings upon him and greet him with peace.",
+      "ref": "Surah Al-Ahzab 33:56",
+      "tags": [
+        "friday"
+      ]
+    },
+    {
+      "id": "a42",
+      "arabic": "يَـٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُواْ كُتِبَ عَلَيۡكُمُ ٱلصِّيَامُ كَمَا كُتِبَ عَلَى ٱلَّذِينَ مِن قَبۡلِكُمۡ لَعَلَّكُمۡ تَتَّقُونَ",
+      "meaning": "O you who believe, fasting is prescribed for you as it was prescribed for those before you, so that you may attain taqwa.",
+      "ref": "Surah Al-Baqarah 2:183",
+      "tags": [
+        "ramadan",
+        "mon_thu",
+        "ayyam_bid"
+      ]
+    },
+    {
+      "id": "a43",
+      "arabic": "شَهۡرُ رَمَضَانَ ٱلَّذِيٓ أُنزِلَ فِيهِ ٱلۡقُرۡءَانُ هُدٗى لِّلنَّاسِ",
+      "meaning": "The month of Ramadan, in which the Quran was sent down as guidance for people.",
+      "ref": "Surah Al-Baqarah 2:185 (part)",
+      "tags": [
+        "ramadan"
+      ]
+    },
+    {
+      "id": "a44",
+      "arabic": "يُرِيدُ ٱللَّهُ بِكُمُ ٱلۡيُسۡرَ وَلَا يُرِيدُ بِكُمُ ٱلۡعُسۡرَ",
+      "meaning": "Allah wants ease for you, and does not want hardship for you.",
+      "ref": "Surah Al-Baqarah 2:185 (part)",
+      "tags": [
+        "ramadan",
+        "overwhelmed"
+      ]
+    },
+    {
+      "id": "a45",
+      "arabic": "وَلِتُكۡمِلُواْ ٱلۡعِدَّةَ وَلِتُكَبِّرُواْ ٱللَّهَ عَلَىٰ مَا هَدَىٰكُمۡ وَلَعَلَّكُمۡ تَشۡكُرُونَ",
+      "meaning": "So complete the count, and proclaim Allah's greatness for guiding you, so that you may be grateful.",
+      "ref": "Surah Al-Baqarah 2:185 (part)",
+      "tags": [
+        "eid_fitr"
+      ]
+    },
+    {
+      "id": "a46",
+      "arabic": "إِنَّآ أَنزَلۡنَٰهُ فِي لَيۡلَةِ ٱلۡقَدۡرِ وَمَآ أَدۡرَىٰكَ مَا لَيۡلَةُ ٱلۡقَدۡرِ لَيۡلَةُ ٱلۡقَدۡرِ خَيۡرٞ مِّنۡ أَلۡفِ شَهۡرٖ",
+      "meaning": "We sent it down on the Night of Decree. And what will make you know what the Night of Decree is? The Night of Decree is better than a thousand months.",
+      "ref": "Surah Al-Qadr 97:1–3",
+      "tags": [
+        "last_ten"
+      ]
+    },
+    {
+      "id": "a47",
+      "arabic": "قَدۡ أَفۡلَحَ مَن تَزَكَّىٰ وَذَكَرَ ٱسۡمَ رَبِّهِۦ فَصَلَّىٰ",
+      "meaning": "Successful is the one who purifies himself, remembers the name of his Lord, and prays.",
+      "ref": "Surah Al-A'la 87:14–15",
+      "tags": [
+        "eid_fitr",
+        "shawwal"
+      ]
+    },
+    {
+      "id": "a48",
+      "arabic": "وَٱلۡفَجۡرِ وَلَيَالٍ عَشۡرٖ",
+      "meaning": "By the dawn, and by the ten nights.",
+      "ref": "Surah Al-Fajr 89:1–2",
+      "tags": [
+        "dhul_hijjah_10"
+      ]
+    },
+    {
+      "id": "a49",
+      "arabic": "وَأَذِّن فِي ٱلنَّاسِ بِٱلۡحَجِّ يَأۡتُوكَ رِجَالٗا",
+      "meaning": "And proclaim the Hajj among people; they will come to you on foot.",
+      "ref": "Surah Al-Hajj 22:27 (part)",
+      "tags": [
+        "dhul_hijjah_10"
+      ]
+    },
+    {
+      "id": "a50",
+      "arabic": "وَتَزَوَّدُواْ فَإِنَّ خَيۡرَ ٱلزَّادِ ٱلتَّقۡوَىٰ",
+      "meaning": "And take provision, but the best provision is taqwa.",
+      "ref": "Surah Al-Baqarah 2:197 (part)",
+      "tags": [
+        "dhul_hijjah_10",
+        "general"
+      ]
+    },
+    {
+      "id": "a51",
+      "arabic": "ٱلۡيَوۡمَ أَكۡمَلۡتُ لَكُمۡ دِينَكُمۡ وَأَتۡمَمۡتُ عَلَيۡكُمۡ نِعۡمَتِي وَرَضِيتُ لَكُمُ ٱلۡإِسۡلَٰمَ دِينٗا",
+      "meaning": "Today I have perfected your religion for you, completed My favour upon you, and chosen Islam as your way of life.",
+      "ref": "Surah Al-Ma'idah 5:3 (part)",
+      "tags": [
+        "arafah"
+      ]
+    },
+    {
+      "id": "a52",
+      "arabic": "لَن يَنَالَ ٱللَّهَ لُحُومُهَا وَلَا دِمَآؤُهَا وَلَٰكِن يَنَالُهُ ٱلتَّقۡوَىٰ مِنكُمۡ",
+      "meaning": "Neither their meat nor their blood reaches Allah. What reaches Him is your taqwa.",
+      "ref": "Surah Al-Hajj 22:37 (part)",
+      "tags": [
+        "eid_adha"
+      ]
+    },
+    {
+      "id": "a53",
+      "arabic": "إِنَّآ أَعۡطَيۡنَٰكَ ٱلۡكَوۡثَرَ فَصَلِّ لِرَبِّكَ وَٱنۡحَرۡ",
+      "meaning": "Indeed, We have given you al-Kawthar. So pray to your Lord and sacrifice.",
+      "ref": "Surah Al-Kawthar 108:1–2",
+      "tags": [
+        "eid_adha"
+      ]
+    },
+    {
+      "id": "a54",
+      "arabic": "مِنۡهَآ أَرۡبَعَةٌ حُرُمٞۚ ذَٰلِكَ ٱلدِّينُ ٱلۡقَيِّمُۚ فَلَا تَظۡلِمُواْ فِيهِنَّ أَنفُسَكُمۡ",
+      "meaning": "Four of them are sacred. That is the upright way, so do not wrong yourselves during them.",
+      "ref": "Surah At-Tawbah 9:36 (part)",
+      "tags": [
+        "sacred_month",
+        "rajab",
+        "muharram"
+      ]
+    },
+    {
+      "id": "a55",
+      "arabic": "قَالَ كَلَّآۖ إِنَّ مَعِيَ رَبِّي سَيَهۡدِينِ",
+      "meaning": "He said: Never! My Lord is with me; He will guide me.",
+      "ref": "Surah Ash-Shu'ara 26:62",
+      "tags": [
+        "ashura",
+        "muharram",
+        "anxious"
+      ]
+    },
+    {
+      "id": "a56",
+      "arabic": "وَٱلۡعَصۡرِ إِنَّ ٱلۡإِنسَٰنَ لَفِي خُسۡرٍ إِلَّا ٱلَّذِينَ ءَامَنُواْ وَعَمِلُواْ ٱلصَّـٰلِحَٰتِ وَتَوَاصَوۡاْ بِٱلۡحَقِّ وَتَوَاصَوۡاْ بِٱلصَّبۡرِ",
+      "meaning": "By time, mankind is surely in loss, except those who believe, do good, and urge one another to truth and to patience.",
+      "ref": "Surah Al-'Asr 103:1–3",
+      "tags": [
+        "driven",
+        "general",
+        "unmotivated"
+      ]
+    },
+    {
+      "id": "a57",
+      "arabic": "ٱلَّذِي خَلَقَ ٱلۡمَوۡتَ وَٱلۡحَيَوٰةَ لِيَبۡلُوَكُمۡ أَيُّكُمۡ أَحۡسَنُ عَمَلٗا",
+      "meaning": "He created death and life to test which of you is best in deeds.",
+      "ref": "Surah Al-Mulk 67:2 (part)",
+      "tags": [
+        "driven",
+        "general"
+      ]
+    },
+    {
+      "id": "a58",
+      "arabic": "إِنَّمَا يُوَفَّى ٱلصَّـٰبِرُونَ أَجۡرَهُم بِغَيۡرِ حِسَابٖ",
+      "meaning": "Only the patient will be given their reward without measure.",
+      "ref": "Surah Az-Zumar 39:10 (part)",
+      "tags": [
+        "overwhelmed",
+        "sad"
+      ]
+    },
+    {
+      "id": "a59",
+      "arabic": "وَقُلِ ٱعۡمَلُواْ فَسَيَرَى ٱللَّهُ عَمَلَكُمۡ وَرَسُولُهُۥ وَٱلۡمُؤۡمِنُونَ",
+      "meaning": "And say: Work, for Allah will see your work, and so will His Messenger and the believers.",
+      "ref": "Surah At-Tawbah 9:105 (part)",
+      "tags": [
+        "driven",
+        "unmotivated"
+      ]
+    },
+    {
+      "id": "a60",
+      "arabic": "وَقُل رَّبِّ زِدۡنِي عِلۡمٗا",
+      "meaning": "And say: My Lord, increase me in knowledge.",
+      "ref": "Surah Taha 20:114 (part)",
+      "tags": [
+        "driven",
+        "general"
+      ]
+    },
+    {
+      "id": "a61",
+      "arabic": "رَبَّنَآ ءَاتِنَا فِي ٱلدُّنۡيَا حَسَنَةٗ وَفِي ٱلۡأٓخِرَةِ حَسَنَةٗ وَقِنَا عَذَابَ ٱلنَّارِ",
+      "meaning": "Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.",
+      "ref": "Surah Al-Baqarah 2:201 (part)",
+      "tags": [
+        "hopeful",
+        "general",
+        "arafah",
+        "dhul_hijjah_10"
+      ]
+    }
+  ],
+  "hadith": [
+    {
+      "id": "h01",
+      "text": "Actions are only by intentions, and each person will have only what they intended.",
+      "ref": "Sahih al-Bukhari 1; Sahih Muslim 1907",
+      "tags": [
+        "driven",
+        "general"
+      ]
+    },
+    {
+      "id": "h02",
+      "text": "The strong believer is better and more beloved to Allah than the weak believer, and there is good in both. Strive for what benefits you, seek Allah's help, and do not give up.",
+      "ref": "Sahih Muslim 2664",
+      "tags": [
+        "driven",
+        "unmotivated",
+        "general"
+      ]
+    },
+    {
+      "id": "h03",
+      "text": "How wonderful is the affair of the believer: all of it is good. If good comes to him he is grateful, and that is good for him. If hardship comes to him he is patient, and that is good for him.",
+      "ref": "Sahih Muslim 2999",
+      "tags": [
+        "sad",
+        "grateful",
+        "overwhelmed",
+        "general"
+      ]
+    },
+    {
+      "id": "h04",
+      "text": "No fatigue, illness, worry, grief, harm or distress befalls a Muslim, not even a thorn that pricks him, except that Allah removes some of his sins because of it.",
+      "ref": "Sahih al-Bukhari 5641; Sahih Muslim 2573",
+      "tags": [
+        "sad",
+        "overwhelmed",
+        "anxious"
+      ]
+    },
+    {
+      "id": "h05",
+      "text": "If you relied on Allah as He truly deserves, He would provide for you as He provides for the birds: they leave hungry in the morning and return full in the evening.",
+      "ref": "Jami' at-Tirmidhi 2344",
+      "tags": [
+        "rizq",
+        "anxious"
+      ]
+    },
+    {
+      "id": "h06",
+      "text": "A man asked: Should I tie my camel and rely on Allah, or leave it untied and rely on Allah? He ﷺ said: Tie it, and rely on Allah.",
+      "ref": "Jami' at-Tirmidhi 2517",
+      "tags": [
+        "driven",
+        "rizq",
+        "anxious"
+      ]
+    },
+    {
+      "id": "h07",
+      "text": "No soul will die until it has received its full provision, so be mindful of Allah and be moderate in seeking it.",
+      "ref": "Sunan Ibn Majah 2144",
+      "tags": [
+        "rizq",
+        "anxious"
+      ]
+    },
+    {
+      "id": "h08",
+      "text": "The truthful, trustworthy merchant will be with the Prophets, the truthful, and the martyrs.",
+      "ref": "Jami' at-Tirmidhi 1209",
+      "tags": [
+        "rizq",
+        "driven"
+      ]
+    },
+    {
+      "id": "h09",
+      "text": "Allah loves that when one of you does a job, he does it with excellence.",
+      "ref": "al-Bayhaqi, Shu'ab al-Iman; Sahih al-Jami' 1880",
+      "tags": [
+        "driven",
+        "general"
+      ]
+    },
+    {
+      "id": "h10",
+      "text": "The strong one is not the one who overpowers others. The strong one is the one who controls himself when angry.",
+      "ref": "Sahih al-Bukhari 6114; Sahih Muslim 2609",
+      "tags": [
+        "angry"
+      ]
+    },
+    {
+      "id": "h11",
+      "text": "A man said: Advise me. He ﷺ said: Do not get angry. The man repeated his request several times, and each time he said: Do not get angry.",
+      "ref": "Sahih al-Bukhari 6116",
+      "tags": [
+        "angry"
+      ]
+    },
+    {
+      "id": "h12",
+      "text": "If one of you becomes angry while standing, let him sit down. If the anger leaves him, good; otherwise let him lie down.",
+      "ref": "Sunan Abi Dawud 4782",
+      "tags": [
+        "angry"
+      ]
+    },
+    {
+      "id": "h13",
+      "text": "Allah does not look at your appearance or your wealth, but He looks at your hearts and your deeds.",
+      "ref": "Sahih Muslim 2564",
+      "tags": [
+        "general",
+        "sad"
+      ]
+    },
+    {
+      "id": "h14",
+      "text": "The most beloved deeds to Allah are the most consistent, even if they are small.",
+      "ref": "Sahih al-Bukhari 6464; Sahih Muslim 783",
+      "tags": [
+        "unmotivated",
+        "overwhelmed",
+        "driven",
+        "general"
+      ]
+    },
+    {
+      "id": "h15",
+      "text": "This religion is easy. No one overburdens himself in religion except that it overwhelms him. So aim for what is right, stay close to it, and receive glad tidings.",
+      "ref": "Sahih al-Bukhari 39",
+      "tags": [
+        "overwhelmed",
+        "unmotivated"
+      ]
+    },
+    {
+      "id": "h16",
+      "text": "Take advantage of five before five: your youth before old age, your health before sickness, your wealth before poverty, your free time before you are busy, and your life before death.",
+      "ref": "al-Hakim, al-Mustadrak 7846",
+      "tags": [
+        "driven",
+        "unmotivated",
+        "general"
+      ]
+    },
+    {
+      "id": "h17",
+      "text": "There are two blessings that many people lose out on: health and free time.",
+      "ref": "Sahih al-Bukhari 6412",
+      "tags": [
+        "unmotivated",
+        "grateful"
+      ]
+    },
+    {
+      "id": "h18",
+      "text": "Allah says: I am as My servant thinks of Me, and I am with him when he remembers Me.",
+      "ref": "Sahih al-Bukhari 7405; Sahih Muslim 2675",
+      "tags": [
+        "hopeful",
+        "lonely",
+        "anxious",
+        "general"
+      ]
+    },
+    {
+      "id": "h19",
+      "text": "Be mindful of Allah and He will protect you. If the whole nation gathered to benefit you, they could only benefit you with what Allah has already written for you. The pens have been lifted and the pages have dried.",
+      "ref": "Jami' at-Tirmidhi 2516",
+      "tags": [
+        "anxious",
+        "rizq"
+      ]
+    },
+    {
+      "id": "h20",
+      "text": "The Prophet ﷺ used to say: O Allah, I seek refuge in You from worry and grief, from helplessness and laziness, from cowardice and miserliness, from being overcome by debt and overpowered by men.",
+      "ref": "Sahih al-Bukhari 6369",
+      "tags": [
+        "anxious",
+        "unmotivated",
+        "sad",
+        "rizq"
+      ]
+    },
+    {
+      "id": "h21",
+      "text": "The supplication of Dhun-Nun (Yunus) in the belly of the whale: There is no god but You, glory be to You, I have been among the wrongdoers. No Muslim calls on Allah with it for anything except that He answers him.",
+      "ref": "Jami' at-Tirmidhi 3505",
+      "tags": [
+        "anxious",
+        "sad",
+        "overwhelmed"
+      ]
+    },
+    {
+      "id": "h22",
+      "text": "Be in this world as though you were a stranger or a traveller.",
+      "ref": "Sahih al-Bukhari 6416",
+      "tags": [
+        "lonely",
+        "general"
+      ]
+    },
+    {
+      "id": "h23",
+      "text": "Our Lord descends every night to the lowest heaven when the last third of the night remains, and says: Who is calling on Me, that I may answer him? Who is asking of Me, that I may give him?",
+      "ref": "Sahih al-Bukhari 1145; Sahih Muslim 758",
+      "tags": [
+        "lonely",
+        "hopeful",
+        "anxious"
+      ]
+    },
+    {
+      "id": "h24",
+      "text": "Whoever among you wakes up secure in his home, healthy in his body, with food for his day, it is as if the whole world has been gathered for him.",
+      "ref": "Jami' at-Tirmidhi 2346",
+      "tags": [
+        "grateful",
+        "rizq"
+      ]
+    },
+    {
+      "id": "h25",
+      "text": "Look at those below you and do not look at those above you, for that is more likely to keep you from belittling Allah's blessings upon you.",
+      "ref": "Sahih Muslim 2963",
+      "tags": [
+        "grateful",
+        "sad"
+      ]
+    },
+    {
+      "id": "h26",
+      "text": "Whoever does not thank people has not thanked Allah.",
+      "ref": "Sunan Abi Dawud 4811",
+      "tags": [
+        "grateful"
+      ]
+    },
+    {
+      "id": "h27",
+      "text": "Do not belittle any good deed, even meeting your brother with a cheerful face.",
+      "ref": "Sahih Muslim 2626",
+      "tags": [
+        "general",
+        "lonely"
+      ]
+    },
+    {
+      "id": "h28",
+      "text": "Your smile in the face of your brother is charity.",
+      "ref": "Jami' at-Tirmidhi 1956",
+      "tags": [
+        "lonely",
+        "general"
+      ]
+    },
+    {
+      "id": "h29",
+      "text": "Allah stretches out His hand at night to accept the repentance of the one who sinned during the day, and stretches out His hand during the day to accept the repentance of the one who sinned at night.",
+      "ref": "Sahih Muslim 2759",
+      "tags": [
+        "hopeful",
+        "sad"
+      ]
+    },
+    {
+      "id": "h30",
+      "text": "Every son of Adam makes mistakes, and the best of those who make mistakes are those who repent.",
+      "ref": "Jami' at-Tirmidhi 2499",
+      "tags": [
+        "hopeful",
+        "sad"
+      ]
+    },
+    {
+      "id": "h31",
+      "text": "Whoever takes a path seeking knowledge, Allah makes easy for him a path to Paradise.",
+      "ref": "Sahih Muslim 2699",
+      "tags": [
+        "driven",
+        "general"
+      ]
+    },
+    {
+      "id": "h32",
+      "text": "Whoever reads Surah al-Kahf on Friday, a light will shine for him between the two Fridays.",
+      "ref": "al-Hakim; Sahih al-Jami' 6470",
+      "tags": [
+        "friday"
+      ]
+    },
+    {
+      "id": "h33",
+      "text": "The best of your days is Friday, so send abundant blessings upon me on that day, for your blessings are presented to me.",
+      "ref": "Sunan Abi Dawud 1047",
+      "tags": [
+        "friday"
+      ]
+    },
+    {
+      "id": "h34",
+      "text": "On Friday there is an hour in which no Muslim stands in prayer asking Allah for something, except that He gives it to him.",
+      "ref": "Sahih al-Bukhari 935; Sahih Muslim 852",
+      "tags": [
+        "friday",
+        "hopeful"
+      ]
+    },
+    {
+      "id": "h35",
+      "text": "Deeds are presented on Monday and Thursday, and I love that my deeds are presented while I am fasting.",
+      "ref": "Jami' at-Tirmidhi 747",
+      "tags": [
+        "mon_thu"
+      ]
+    },
+    {
+      "id": "h36",
+      "text": "Fast three days of every month, for each good deed is rewarded tenfold, and that is like fasting a lifetime.",
+      "ref": "Sahih al-Bukhari 1979",
+      "tags": [
+        "ayyam_bid"
+      ]
+    },
+    {
+      "id": "h37",
+      "text": "If you fast any days of the month, then fast the thirteenth, fourteenth and fifteenth.",
+      "ref": "Jami' at-Tirmidhi 761",
+      "tags": [
+        "ayyam_bid"
+      ]
+    },
+    {
+      "id": "h38",
+      "text": "Whoever fasts Ramadan out of faith and hoping for reward, his past sins are forgiven.",
+      "ref": "Sahih al-Bukhari 38; Sahih Muslim 760",
+      "tags": [
+        "ramadan"
+      ]
+    },
+    {
+      "id": "h39",
+      "text": "Seek Laylat al-Qadr in the odd nights of the last ten nights of Ramadan.",
+      "ref": "Sahih al-Bukhari 2017",
+      "tags": [
+        "last_ten"
+      ]
+    },
+    {
+      "id": "h40",
+      "text": "Whoever stands in prayer on Laylat al-Qadr out of faith and hoping for reward, his past sins are forgiven.",
+      "ref": "Sahih al-Bukhari 1901",
+      "tags": [
+        "last_ten"
+      ]
+    },
+    {
+      "id": "h41",
+      "text": "Whoever fasts Ramadan and then follows it with six days of Shawwal, it is as if he fasted a lifetime.",
+      "ref": "Sahih Muslim 1164",
+      "tags": [
+        "shawwal",
+        "eid_fitr"
+      ]
+    },
+    {
+      "id": "h42",
+      "text": "No good deeds done on other days are better than those done in these days, meaning the first ten days of Dhul Hijjah.",
+      "ref": "Sahih al-Bukhari 969",
+      "tags": [
+        "dhul_hijjah_10"
+      ]
+    },
+    {
+      "id": "h43",
+      "text": "When the ten days begin and one of you intends to sacrifice, let him not cut anything from his hair or nails.",
+      "ref": "Sahih Muslim 1977",
+      "tags": [
+        "dhul_hijjah_10"
+      ]
+    },
+    {
+      "id": "h44",
+      "text": "Fasting the Day of Arafah, I hope from Allah, expiates the sins of the year before it and the year after it.",
+      "ref": "Sahih Muslim 1162",
+      "tags": [
+        "arafah"
+      ]
+    },
+    {
+      "id": "h45",
+      "text": "The best fasting after Ramadan is in Allah's month, al-Muharram.",
+      "ref": "Sahih Muslim 1163",
+      "tags": [
+        "muharram"
+      ]
+    },
+    {
+      "id": "h46",
+      "text": "Fasting the Day of Ashura, I hope from Allah, expiates the sins of the year before it.",
+      "ref": "Sahih Muslim 1162",
+      "tags": [
+        "ashura",
+        "muharram"
+      ]
+    },
+    {
+      "id": "h47",
+      "text": "I never saw the Messenger of Allah ﷺ fast more in any month than he did in Sha'ban.",
+      "ref": "Sahih al-Bukhari 1969",
+      "tags": [
+        "shaban"
+      ]
+    },
+    {
+      "id": "h48",
+      "text": "Time has come back to how it was on the day Allah created the heavens and the earth. The year is twelve months, four of which are sacred: Dhul Qa'dah, Dhul Hijjah, Muharram, and Rajab.",
+      "ref": "Sahih al-Bukhari 4662",
+      "tags": [
+        "sacred_month",
+        "rajab"
+      ]
+    },
+    {
+      "id": "h49",
+      "text": "The best of you are those who are best to their families.",
+      "ref": "Jami' at-Tirmidhi 3895",
+      "tags": [
+        "general",
+        "lonely"
+      ]
+    }
+  ]
+}
