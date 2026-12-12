@@ -1,0 +1,30 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Content is built from quran.json and every glyph renders
+        run: python tools/check_content.py
+      - name: Code compiles
+        run: python -m py_compile engine.py wallpaper_core.py build_content.py mood.pyw
+      - name: Render previews for key dates
+        run: |
+          python engine.py -preview 2026-11-27 anxious
+          python engine.py -preview 2027-03-10 -
+          python engine.py -preview 2027-05-16 -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previews
+          path: previews/preview_*.png
