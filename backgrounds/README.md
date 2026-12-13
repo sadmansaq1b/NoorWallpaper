@@ -5,7 +5,9 @@ and never uses the previous day's photo again. If the folder is empty, it draws 
 geometric backgrounds.
 
 Photos are **not included in the repo**. Pexels and Unsplash do not allow their photos to be
-redistributed as a wallpaper pack, so download any you like from the photographers' own pages.
+redistributed as a wallpaper pack. Instead, double-click `get_backgrounds.bat` in the main
+folder: it downloads the set below from Pexels on your own PC. Unsplash blocks scripted
+downloads, so it opens that photo's page for you to save by hand.
 
 ## The set the author uses
 
@@ -31,5 +33,5 @@ redistributed as a wallpaper pack, so download any you like from the photographe
 | [27797400](https://www.pexels.com/photo/27797400/) | scruffy | Pexels |
 | [6095169](https://www.pexels.com/photo/6095169/) | Zumaidi Zainuddin | Pexels |
 
-Tip: very large photos (8000 px and up) slow the daily render a little. Downloading the
-"Large" or "Original" size that is closest to your screen is plenty.
+Tip: very large photos (8000 px and up) slow the daily render a little. The script downloads
+2560 px wide copies. When saving by hand, the "Large" size or the one closest to your screen is plenty.

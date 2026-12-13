@@ -36,8 +36,10 @@ Put `.jpg`, `.png` or `.webp` photos in the `backgrounds` folder. The engine pic
 per day and never repeats the previous day's photo. It darkens the text side so the text stays
 readable. Leave the folder empty to use the generated backgrounds.
 
-No photos ship with the repo. [backgrounds/README.md](backgrounds/README.md) lists the set the
-author uses, with links to the photographers' pages.
+No photos ship with the repo. To get the set the author uses, double-click
+**`get_backgrounds.bat`**. It downloads 18 photos straight from Pexels into `backgrounds`
+(about 11 MB) and opens the one Unsplash photo in your browser so you can save it by hand.
+Credits are in [backgrounds/README.md](backgrounds/README.md).
 
 ## Settings (`config.json`)
 | key | default | meaning |

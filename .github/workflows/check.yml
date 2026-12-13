@@ -18,7 +18,7 @@ jobs:
       - name: Content is built from quran.json and every glyph renders
         run: python tools/check_content.py
       - name: Code compiles
-        run: python -m py_compile engine.py wallpaper_core.py build_content.py mood.pyw
+        run: python -m py_compile engine.py wallpaper_core.py build_content.py mood.pyw get_backgrounds.py
       - name: Render previews for key dates
         run: |
           python engine.py -preview 2026-11-27 anxious
