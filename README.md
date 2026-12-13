@@ -3,7 +3,12 @@
 Every day, a new wallpaper with one ayah (Arabic and English) and one hadith.
 The picks follow the Hijri date and your mood. Windows only, no admin rights needed.
 
-![Preview](previews/preview_2026-11-27_anxious.png)
+[![Set Mood: one click and the wallpaper changes](docs/set-mood.webp)](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest/download/NoorWallpaper-promo.mp4)
+
+*One click on Set Mood and the wallpaper changes. Click the animation for the 30-second promo video
+([vertical version](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest/download/NoorWallpaper-promo-vertical.mp4)).*
+
+![Wallpaper on a Friday with the anxious mood](previews/preview_2026-11-27_anxious.png)
 
 - 61 ayat and 49 ahadith, tagged by mood and occasion (Jumu'ah, Ayyam al-Bid, Ramadan,
   the last ten nights, both Eids, Arafah, Muharram, Ashura and more)
@@ -11,8 +16,9 @@ The picks follow the Hijri date and your mood. Windows only, no admin rights nee
 - Idles at about 0% CPU and 20 MB of RAM. No tray icon, no sound
 
 ## Download
-Click **Code → Download ZIP** on GitHub and unzip it somewhere permanent (for example
-`Documents\NoorWallpaper`), or `git clone` it.
+Get the zip from the [latest release](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest)
+and unzip it somewhere permanent, for example `Documents\NoorWallpaper`. Developers can
+`git clone` the repo instead.
 
 ## Install
 1. Install Python 3.10+ from https://www.python.org/downloads/windows/ and tick "Add python.exe to PATH".
@@ -68,6 +74,10 @@ Rendered wallpapers (the last 3 are kept) and `engine.log` are in `%LOCALAPPDATA
 Pull requests are welcome, especially corrections to hadith references and English meanings.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first. CI checks that `content.json` is built from
 `quran.json` and that every ayah renders.
+
+Questions and ideas go in [Discussions](https://github.com/sadmansaq1b/NoorWallpaper/discussions).
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems
+privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Licence
 Code: [MIT](LICENSE). Quran text and content: CC BY-SA 4.0, from

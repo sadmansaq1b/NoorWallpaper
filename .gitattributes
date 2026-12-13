@@ -3,3 +3,11 @@
 *.png binary
 *.jpg binary
 *.ttf binary
+*.webp binary
+
+# keep the release zip lean: end users don't need dev files or media
+.github export-ignore
+docs export-ignore
+previews export-ignore
+tools export-ignore
+BRIEF.md export-ignore
