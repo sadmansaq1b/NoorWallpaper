@@ -194,7 +194,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         // U+065E in the source is an open dammatan, which Amiri Quran has at U+08F1. Display only.
         val ayah = wrap(sel.ayah.text.replace('\u065E', '\u08F1'), arabic)
         val english = wrap("“" + marks(sel.ayah.meaning) + "”", meaning)
-        val words = wrap(marks(sel.hadith.text).let { if (alone) "“$it”" else it }, hadith)
+        val words = wrap(marks(sel.hadith.text).let { if (alone && it.first() !in "'\"“‘") "“$it”" else it }, hadith)
         val ayahRef = wrap(marks(sel.ayah.ref).uppercase(Locale.ENGLISH), ref)
         val hadithRef = wrap(marks(sel.hadith.ref).uppercase(Locale.ENGLISH), ref)
         val hadithHead = "HADITH" + if (sel.mood != null && sel.hadithReason == sel.mood) "  ·  ${sel.mood.uppercase(Locale.ENGLISH)}" else ""
