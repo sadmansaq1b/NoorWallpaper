@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="night">#0A1220</color>
+    <color name="icon">#0D1729</color>
     <color name="gold">#D8B670</color>
     <style name="Noor" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
