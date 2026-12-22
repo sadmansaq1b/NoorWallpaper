@@ -72,6 +72,14 @@ class SelfTest : Instrumentation() {
             }
             content.ayat.forEach { test(it, longHadith[0]) }
             content.hadith.forEach { test(longAyat[0], it) }
+            for (a in longAyat.take(20)) for (b in longHadith.take(20)) for (what in listOf("ayah", "hadith")) {
+                val fill = p.fill(day, hijri, Selection(a, b, null, "x", "x", "Jumu'ah · read Surah al-Kahf", what))
+                check(fill <= 1) { "$what alone, ${a.id} or ${b.id}, at ${w}x$h fills $fill" }
+            }
+        }
+        for (mood in MOODS.keys) for (kind in listOf(content.short.ayat, content.short.hadith)) {
+            val n = kind.count { mood in it.tags }
+            check(n >= 8) { "only $n short texts for $mood" }
         }
         val paint = android.graphics.Paint()
         fun letters(font: String, texts: List<String>) {
@@ -184,6 +192,7 @@ class SelfTest : Instrumentation() {
         val hijri = toHijri(day, -1)
         val p = Painter(targetContext, 1080, 2400)
         var n = 0
+        val short = content.short
         fun draw(name: String, s: Selection, photo: String, text: Boolean = true) {
             val b = p.paint(day, hijri, s, photo, text)
             File(out, "$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
@@ -193,10 +202,11 @@ class SelfTest : Instrumentation() {
         fun photos(dir: String) = targetContext.assets.list("backgrounds/$dir".trimEnd('/'))!!.filter { it.endsWith(".jpg") }.sorted()
         for (mood in MOODS.keys) {
             val files = photos(mood)
-            draw(mood, content.select(day, hijri, mood, 0, emptyList()), "$mood/${files[files.size / 2]}")
+            draw(mood, short.select(day, hijri, mood, 0, emptyList()).only(if (n % 2 == 0) "ayah" else "hadith"), "$mood/${files[files.size / 2]}")
         }
         val general = photos("")
         draw("home", content.select(day, hijri, null, 0, emptyList()), general[0], text = false)
+        draw("longest-alone", Selection(short.ayat.maxBy { it.length }, short.hadith[0], null, "x", "x", "Jumu'ah · read Surah al-Kahf", "ayah"), general[1])
         draw("none", content.select(day, hijri, null, 0, emptyList()), general[0])
         val long = Selection(content.ayat.maxBy { it.text.length + it.meaning.length }, content.hadith.maxBy { it.text.length },
             null, "general", "general", null)

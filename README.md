@@ -49,8 +49,9 @@ XFCE, Cinnamon, MATE, LXQt, LXDE and sway, and uses `feh` elsewhere.
 
 **Android.** Open the file on your phone and allow your browser to install apps when it asks. Pick a mood
 to set your first wallpaper. From then on a new one comes every day, soon after midnight or when you next
-use the phone. The ayah and hadith go on the lock screen, with the photo alone behind your icons. You can
-change that, and the Hijri date, at the bottom of the app. Your own
+use the phone. Each day shows one short text in large letters, an ayah one day and a hadith the next, on the
+lock screen, with the photo alone behind your icons. Under Settings you can choose only ayat, only hadith or
+both together, allow long texts, and set the Hijri date. Your own
 photos go in under Photos: the app keeps a copy, and can use only yours, only its own, or both. Under Widget
 is a home screen widget with the time, the date, the Hijri date and the weather, each of which you can turn
 on or off. Weather is off until you choose a city: then the app asks [Open-Meteo.com](https://open-meteo.com)

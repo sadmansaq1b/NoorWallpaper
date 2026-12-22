@@ -43,6 +43,9 @@ adb shell input keyevent SLEEP; sleep 8; adb shell input keyevent WAKEUP; sleep 
 adb shell wm dismiss-keyguard; sleep 1
 adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 2
 tap "Settings"; sleep 1; shot 6-settings
+tap "Each day"; sleep 1; shot 6-each-day; tap "One ayah"
+until_state '"last_rendered":"[^"]*\|ayah\|short\|lock"' && state | grep -qE '"current":\["[^",]*"\]' && ok "one ayah a day" || fail "one ayah: $(state)"
+sleep 4
 tap "Lock screen" && sleep 1 && shot 6-choice && tap "Lock and home screen"
 until_state '"where":"both".*"last_rendered":"[^"]*both"|"last_rendered":"[^"]*both".*"where":"both"' && ok "the text can go on both screens" || fail "where: $(state)"
 sleep 3; adb shell input keyevent HOME; sleep 3; shot 7-both

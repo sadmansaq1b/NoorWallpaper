@@ -58,8 +58,10 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         val c = Canvas(out)
         drawPhoto(c, photo, finishes[sel.mood] ?: plain)
         if (text) {
-            shade(c, out)
-            drawText(c, day, hijri, sel)
+            val l = fit(day, hijri, sel)
+            val y = top + (bottom - top - l.total) / 2
+            shade(c, out, y / h, (y + l.total) / h)
+            drawText(c, l, y)
         }
         return out
     }
@@ -92,21 +94,21 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     }
 
     /**
-     * One even shade behind the text, fading out above it and a little below. Bright photos get as
+     * One even shade behind the text, fading out above and below it. Bright photos get as
      * much as they need, dark ones still get COLUMN_MIN_SHADE.
      */
-    private fun shade(c: Canvas, out: Bitmap) {
+    private fun shade(c: Canvas, out: Bitmap, from: Float, to: Float) {
         val check = Bitmap.createScaledBitmap(out, 40, 80, true)
         val seen = IntArray(40 * 80)
         check.getPixels(seen, 0, 40, 0, 0, 40, 80)
-        val levels = seen.copyOfRange((80 * TOP).toInt() * 40, (80 * BOTTOM).toInt() * 40).map { luma(it) }.sorted()
+        val levels = seen.copyOfRange((80 * from).toInt() * 40, (80 * to).toInt() * 40).map { luma(it) }.sorted()
         val bright = levels[(levels.size * .9).toInt()]
         val alpha = max(COLUMN_MIN_SHADE, 255 * (1 - COLUMN_MAX / max(bright, 1f)))
         fun ease(t: Float) = t.coerceIn(0f, 1f).let { x -> x * x * (3 - 2 * x) }
         val stops = FloatArray(41) { it / 40f }
         val shades = IntArray(41) {
-            val above = ease((stops[it] + .08f) / (TOP + .10f))
-            val below = 1 - .4f * ease((stops[it] - BOTTOM) / (1 - BOTTOM))
+            val above = ease((stops[it] - from + .30f) / .30f)
+            val below = 1 - .6f * ease((stops[it] - to) / .25f)
             Color.argb((alpha * above * below).toInt(), 0, 0, 0)
         }
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
@@ -175,28 +177,37 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     private inner class Layout(day: LocalDate, hijri: Hijri, sel: Selection, scale: Float) {
         val u = min(w / 1080f, h / 2000f) * scale
         val gap = 30 * u
+        val alone = sel.what != "both"  // one text gets bigger letters
         val label = Style("Inter-SemiBold.ttf", 28 * u, gold, 1.8f, .15f)
         val date = Style("Inter-Regular.ttf", 26 * u, muted, 1.6f, .10f)
-        val arabic = Style("AmiriQuran.ttf", 64 * u, white, 2.05f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
-        val meaning = Style("CormorantGaramond-MediumItalic.ttf", 46 * u, soft, 1.24f)
-        val hadith = Style("CormorantGaramond-Medium.ttf", 42 * u, white, 1.28f)
+        val arabic = Style("AmiriQuran.ttf", (if (alone) 88 else 64) * u, white, 2.05f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
+        val meaning = Style("CormorantGaramond-MediumItalic.ttf", (if (alone) 58 else 46) * u, soft, 1.24f)
+        val hadith = Style("CormorantGaramond-Medium.ttf", (if (alone) 66 else 42) * u, white, 1.28f)
         val ref = Style("Inter-Regular.ttf", 25 * u, muted, 1.5f, .06f)
-        val sign = Style("Amiri-Regular.ttf", 42 * u, gold, 1f)
+        val sign = Style("Amiri-Regular.ttf", (if (alone) 66 else 42) * u, gold, 1f)
 
         val head = "${DAY.format(day)}  ·  ${hijri.day} ${HIJRI_MONTHS[hijri.month - 1]} ${hijri.year}".uppercase(Locale.ENGLISH)
         // the occasion or mood goes on its own line: a phone is too narrow for both
-        val under = listOfNotNull(DATE.format(day), sel.label).map { it.uppercase(Locale.ENGLISH) }
+        // and one text alone stays clean: only an occasion is named, as the mood is known
+        val occasion = sel.label?.takeIf { !it.startsWith("for when") }
+        val under = (if (alone) listOfNotNull(occasion) else listOfNotNull(DATE.format(day), sel.label)).map { it.uppercase(Locale.ENGLISH) }
         // U+065E in the source is an open dammatan, which Amiri Quran has at U+08F1. Display only.
         val ayah = wrap(sel.ayah.text.replace('\u065E', '\u08F1'), arabic)
         val english = wrap("“" + marks(sel.ayah.meaning) + "”", meaning)
-        val words = wrap(marks(sel.hadith.text), hadith)
+        val words = wrap(marks(sel.hadith.text).let { if (alone) "“$it”" else it }, hadith)
         val ayahRef = wrap(marks(sel.ayah.ref).uppercase(Locale.ENGLISH), ref)
         val hadithRef = wrap(marks(sel.hadith.ref).uppercase(Locale.ENGLISH), ref)
         val hadithHead = "HADITH" + if (sel.mood != null && sel.hadithReason == sel.mood) "  ·  ${sel.mood.uppercase(Locale.ENGLISH)}" else ""
 
-        val total = label.height + under.size * date.height + gap * 1.4f + ayah.size * arabic.height + gap * 1.1f +
-            english.size * meaning.height + gap * .4f + ayahRef.size * ref.height + gap * 1.2f + 14 * u + gap +
-            label.height + words.size * hadith.height + gap * .4f + hadithRef.size * ref.height
+        val top = label.height + under.size * date.height
+        val ayahPart = ayah.size * arabic.height + gap * 1.1f + english.size * meaning.height + gap * .6f + ayahRef.size * ref.height
+        val hadithPart = words.size * hadith.height + gap * .6f + hadithRef.size * ref.height
+        val total = top + when (sel.what) {
+            "ayah" -> gap * 1.4f + ayahPart
+            "hadith" -> gap * 2.2f + hadithPart
+            else -> gap * 1.4f + ayahPart + gap * 1.2f + 14 * u + gap + label.height + hadithPart
+        }
+        val what = sel.what
 
         private fun wrap(text: String, s: Style): List<String> {
             val lines = ArrayList<String>()
@@ -236,26 +247,32 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     /** Height of the text as a share of the room it has. For SelfTest: above 1 is a bug. */
     fun fill(day: LocalDate, hijri: Hijri, sel: Selection) = fit(day, hijri, sel).total / (bottom - top)
 
-    private fun drawText(c: Canvas, day: LocalDate, hijri: Hijri, sel: Selection) {
-        val l = fit(day, hijri, sel)
-        var y = top + (bottom - top - l.total) / 2
+    private fun drawText(c: Canvas, l: Layout, from: Float) {
+        var y = from
         fun lines(all: List<String>, s: Style) = all.forEach { l.draw(c, it, s, y); y += s.height }
 
         lines(listOf(l.head), l.label)
         lines(l.under, l.date)
-        y += l.gap * 1.4f
-        lines(l.ayah, l.arabic)
-        y += l.gap * 1.1f
-        lines(l.english, l.meaning)
-        y += l.gap * .4f
-        lines(l.ayahRef, l.ref)
-        y += l.gap * 1.2f
-        ornament(c, w / 2f, y + 7 * l.u, column * .5f, 9 * l.u)
-        y += 14 * l.u + l.gap
-        lines(listOf(l.hadithHead), l.label)
-        lines(l.words, l.hadith)
-        y += l.gap * .4f
-        lines(l.hadithRef, l.ref)
+        if (l.what != "hadith") {
+            y += l.gap * 1.4f
+            lines(l.ayah, l.arabic)
+            y += l.gap * 1.1f
+            lines(l.english, l.meaning)
+            y += l.gap * .6f
+            lines(l.ayahRef, l.ref)
+        }
+        if (l.what == "both") {
+            y += l.gap * 1.2f
+            ornament(c, w / 2f, y + 7 * l.u, column * .5f, 9 * l.u)
+            y += 14 * l.u + l.gap
+            lines(listOf(l.hadithHead), l.label)
+        }
+        if (l.what != "ayah") {
+            if (l.what == "hadith") y += l.gap * 2.2f
+            lines(l.words, l.hadith)
+            y += l.gap * .6f
+            lines(l.hadithRef, l.ref)
+        }
     }
 
     private fun ornament(c: Canvas, x: Float, y: Float, width: Float, s: Float) {

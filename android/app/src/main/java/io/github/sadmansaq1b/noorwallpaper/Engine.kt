@@ -32,6 +32,12 @@ object Engine {
         var where: String
             get() = place ?: "lock"
             set(v) { place = v }
+        /** What a day shows: "turns" (an ayah one day, a hadith the next), "ayah", "hadith" or "both". */
+        private var showing by text("show")
+        var show: String
+            get() = showing ?: "turns"
+            set(v) { showing = v }
+        var long by flag("long_texts")
         /** Which photos to use: "both", "mine" or "noor". */
         private var source by text("photos")
         var photos: String
@@ -121,19 +127,23 @@ object Engine {
         val st = load(ctx, today)
         val photo = choosePhoto(ctx, st)
         val size = screen(ctx)
-        val key = "$today|${st.mood ?: "-"}|${st.shuffle}|$photo|${size.x}x${size.y}|${st.hijriOffset}|${st.where}"
+        val key = "$today|${st.mood ?: "-"}|${st.shuffle}|$photo|${size.x}x${size.y}|${st.hijriOffset}|${st.show}|${if (st.long) "long" else "short"}|${st.where}"
         if (!force && st.lastRendered == key) {
             save(ctx, st)
             return false
         }
         val start = System.currentTimeMillis()
-        val picks = "$today|${st.mood ?: "-"}|${st.shuffle}"
+        // with turns, a shuffle also swaps between ayah and hadith
+        val what = if (st.show == "turns") (if ((today.toEpochDay() + st.shuffle) % 2 == 0L) "ayah" else "hadith") else st.show
+        val picks = "$today|${st.mood ?: "-"}|${st.shuffle}|$what|${st.long}"
         val history = st.list("history").let { a -> List(a.length()) { a.getJSONArray(it) } }
         val before = history.takeWhile { it.getString(0) != picks }  // so the same key gives the same texts
-        val seen = before.flatMap { listOf(it.getString(1), it.getString(2)) }
+        val seen = before.flatMap { (1 until it.length()).map { i -> it.getString(i) } }
 
         val hijri = toHijri(today, st.hijriOffset)
-        val sel = Content.get(ctx).select(today, hijri, st.mood, st.shuffle, seen)
+        val content = Content.get(ctx).let { if (st.long) it else it.short }
+        val sel = content.select(today, hijri, st.mood, st.shuffle, seen).only(what)
+        val shown = sel.shown.map { it.id }
         val painter = Painter(ctx, size.x, size.y)
         val bitmap = painter.paint(today, hijri, sel, photo)
 
@@ -153,42 +163,41 @@ object Engine {
         bitmap.recycle()
 
         if (before.size == history.size) {
-            val entry = JSONArray(listOf(picks, sel.ayah.id, sel.hadith.id))
+            val entry = JSONArray(listOf(picks) + shown)
             st.put("history", JSONArray((history + entry).takeLast(HISTORY)))
         }
-        st.put("current", JSONArray(listOf(sel.ayah.id, sel.hadith.id)))
+        st.put("current", JSONArray(shown))
         if (st.lastRendered == null) st.daily = true
         st.lastRendered = key
         save(ctx, st)
-        Log.i(TAG, "set $key ayah=${sel.ayah.ref} (${sel.ayahReason}) hadith=${sel.hadith.ref} (${sel.hadithReason}) " +
+        Log.i(TAG, "set $key $what=${sel.shown.joinToString { it.ref }} (${sel.ayahReason}, ${sel.hadithReason}) " +
             "${System.currentTimeMillis() - start} ms")
         return true
     }
 
-    /** The ayah and hadith on the wallpaper now, or null before the first one. */
-    fun current(ctx: Context): Pair<Entry, Entry>? {
-        val ids = strings(load(ctx).list("current"))
-        val content = Content.get(ctx)
-        return if (ids.size == 2) (content[ids[0]] ?: return null) to (content[ids[1]] ?: return null) else null
+    /** What is on the wallpaper now: nothing before the first one. */
+    fun current(ctx: Context): List<Entry> = strings(load(ctx).list("current")).mapNotNull { Content.get(ctx)[it] }
+
+    fun shareText(texts: List<Entry>) = texts.joinToString("\n") {
+        if (it.meaning.isEmpty()) "${it.text}\n(${it.ref})\n"
+        else "${it.text}\n\n“${it.meaning}”\n(${it.ref}${if (it.by.isEmpty()) "" else ", ${it.by}"})\n"
     }
 
-    fun shareText(ayah: Entry, hadith: Entry): String {
-        val by = if (ayah.by.isEmpty()) "" else ", ${ayah.by}"
-        return "${ayah.text}\n\n“${ayah.meaning}”\n(${ayah.ref}$by)\n\n${hadith.text}\n(${hadith.ref})\n"
-    }
+    /** The page that explains it. */
+    fun url(text: Entry) = if (text.meaning.isEmpty()) hadithUrl(text) else ayahUrl(text)
 
     private val sunnah = mapOf(
         "Sahih al-Bukhari" to "bukhari", "Sahih Muslim" to "muslim", "Jami' at-Tirmidhi" to "tirmidhi",
         "Sunan Abi Dawud" to "abudawud", "Sunan Ibn Majah" to "ibnmajah", "Sunan an-Nasa'i" to "nasai",
     )
 
-    fun ayahUrl(ayah: Entry): String {
+    private fun ayahUrl(ayah: Entry): String {
         val (s, a) = Regex("(\\d+):(\\d+)").find(ayah.ref)!!.destructured
         val key = if (ayah.by == "Saheeh International") "english_saheeh" else "english_rwwad"
         return "https://quranenc.com/en/browse/$key/$s/$a"
     }
 
-    fun hadithUrl(hadith: Entry): String? {
+    private fun hadithUrl(hadith: Entry): String? {
         if (hadith.id.startsWith("he")) return "https://hadeethenc.com/en/browse/hadith/${hadith.id.drop(2)}"
         val m = Regex("^(.+?) (\\d+)").find(hadith.ref) ?: return null
         return sunnah[m.groupValues[1]]?.let { "https://sunnah.com/$it:${m.groupValues[2]}" }

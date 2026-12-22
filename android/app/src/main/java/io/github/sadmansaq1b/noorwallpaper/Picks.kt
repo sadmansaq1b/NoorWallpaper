@@ -11,14 +11,24 @@ import java.time.temporal.ChronoField
  * Which ayah and hadith to show. The same rules as select() in wallpaper_core.py: change both together.
  * SelfTest compares the two over a few thousand days and moods.
  */
-class Entry(val id: String, val text: String, val meaning: String, val ref: String, val by: String, val tags: List<String>)
+class Entry(val id: String, val text: String, val meaning: String, val ref: String, val by: String, val tags: List<String>) {
+    /** Letters without the marks above and below them. */
+    val letters = text.count { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+    /** How long it is to read: 1 is the longest that still looks good alone on a phone. */
+    val length = if (meaning.isEmpty()) text.length / 110f else maxOf(letters / 80f, meaning.length / 110f)
+}
 
 class Hijri(val year: Int, val month: Int, val day: Int)
 
 class Selection(
     val ayah: Entry, val hadith: Entry, val mood: String?,
     val ayahReason: String, val hadithReason: String, val label: String?,
-)
+    /** What to show of the two: "ayah", "hadith" or "both". */
+    val what: String = "both",
+) {
+    fun only(what: String) = Selection(ayah, hadith, mood, ayahReason, hadithReason, label, what)
+    val shown get() = listOfNotNull(ayah.takeIf { what != "hadith" }, hadith.takeIf { what != "ayah" })
+}
 
 val MOODS = linkedMapOf(
     "anxious" to "Anxious", "sad" to "Sad", "angry" to "Angry", "lonely" to "Lonely",
@@ -86,6 +96,16 @@ class Content(val ayat: List<Entry>, val hadith: List<Entry>) {
     private val byId = (ayat + hadith).associateBy { it.id }
 
     operator fun get(id: String): Entry? = byId[id]
+
+    /** Only the short texts, whole as they are. A mood with few of them also gets its next shortest. */
+    val short: Content by lazy {
+        fun few(all: List<Entry>): List<Entry> {
+            val keep = all.filter { it.length <= 1 }.toHashSet()
+            for (mood in MOODS.keys) keep += all.filter { mood in it.tags }.sortedBy { it.length }.take(12).filter { it.length <= 1.5f }
+            return all.filter { it in keep }
+        }
+        Content(few(ayat), few(hadith))
+    }
 
     fun select(day: LocalDate, hijri: Hijri, mood: String?, shuffle: Int, seen: List<String>): Selection {
         val occ = occasionsFor(day, hijri)

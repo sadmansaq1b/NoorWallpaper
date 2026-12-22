@@ -63,9 +63,10 @@ abstract class Ui : Activity() {
         v.clipToOutline = true
     }
 
-    protected fun icon(id: Int, colour: Int) = ImageView(this).apply {
+    /** One of our icons, in its own two colours or all in one. */
+    protected fun icon(id: Int, colour: Int? = null) = ImageView(this).apply {
         setImageResource(id)
-        setColorFilter(colour)
+        if (colour != null) setColorFilter(colour)
     }
 
     protected fun asButton(v: View, click: () -> Unit) = v.apply {
@@ -83,7 +84,7 @@ abstract class Ui : Activity() {
             minimumHeight = dp(48)
             setPadding(dp(14), dp(8), dp(16), dp(8))
             background = pressable(if (strong) GOLD else CARD, 24)
-            if (image != null) addView(icon(image, colour), size(dp(20), dp(20)).apply { marginEnd = dp(8) })
+            if (image != null) addView(icon(image, if (strong) NIGHT else null), size(dp(20), dp(20)).apply { marginEnd = dp(8) })
             addView(text(name, 14f, colour, bold))
         }
         return asButton(b, click)
@@ -94,7 +95,7 @@ abstract class Ui : Activity() {
         gravity = Gravity.CENTER
         minimumHeight = dp(64)
         background = pressable(CARD)
-        addView(icon(image, GOLD), size(dp(20), dp(20)))
+        addView(icon(image), size(dp(24), dp(24)))
         addView(text(name, 12f, MUTED), size(WRAP_CONTENT, WRAP_CONTENT, 6))
     }, click)
 

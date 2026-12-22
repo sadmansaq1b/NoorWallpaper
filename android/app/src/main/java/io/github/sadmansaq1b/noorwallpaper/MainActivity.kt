@@ -70,14 +70,14 @@ class MainActivity : Ui() {
         setPadding(dp(8), dp(4), dp(8), dp(4))
         listOf("Today" to R.drawable.ic_today, "Photos" to R.drawable.ic_photos, "Widget" to R.drawable.ic_widget,
             "Settings" to R.drawable.ic_settings).forEachIndexed { i, (name, image) ->
-            val pic = icon(image, MUTED)
+            val pic = icon(image)
             val word = text(name, 11f, MUTED)
             tabViews += pic to word
             addView(asButton(column().apply {
                 gravity = Gravity.CENTER
                 minimumHeight = dp(56)
                 background = pressable(NIGHT, 18)
-                addView(pic, size(dp(23), dp(23)))
+                addView(pic, size(dp(25), dp(25)))
                 addView(word, size(WRAP_CONTENT, WRAP_CONTENT, 4))
             }) { if (tab != i) go(i) }, size(0, WRAP_CONTENT, 0, 1f))
         }
@@ -86,9 +86,8 @@ class MainActivity : Ui() {
     private fun go(which: Int) {
         tab = which
         tabViews.forEachIndexed { i, (pic, word) ->
-            val c = if (i == which) GOLD else MUTED
-            pic.setColorFilter(c)
-            word.setTextColor(c)
+            pic.alpha = if (i == which) 1f else .5f
+            word.setTextColor(if (i == which) TEXT else MUTED)
             word.typeface = if (i == which) bold else sans
             (word.parent as View).isSelected = i == which
         }
@@ -418,7 +417,12 @@ class MainActivity : Ui() {
         page.addView(section("Wallpaper"))
         page.addView(card(
             switch("New wallpaper every day", "Soon after midnight", { Engine.load(this).daily }) { change { daily = !daily } },
-            choice("Ayah and hadith on", { when (Engine.load(this).where) { "both" -> "Lock and home screen"; "home_only" -> "Home screen only"; else -> "Lock screen" } }) { chooseWhere() },
+            choice("Each day", { SHOWS[Engine.load(this).show].orEmpty() }) {
+                val keys = SHOWS.keys.toList()
+                choose("Each day", SHOWS.values.toList(), keys.indexOf(Engine.load(this).show)) { change(redraw = true) { show = keys[it] } }
+            },
+            switch("Short texts only", "Easier to read at a glance", { !Engine.load(this).long }) { change(redraw = true) { long = !long } },
+            choice("Show it on", { when (Engine.load(this).where) { "both" -> "Lock and home screen"; "home_only" -> "Home screen only"; else -> "Lock screen" } }) { chooseWhere() },
             choice("Hijri date", {
                 when (val o = Engine.load(this).hijriOffset) {
                     0 -> "Umm al-Qura (Saudi)"
@@ -439,7 +443,7 @@ class MainActivity : Ui() {
 
     private fun chooseWhere() {
         val keys = listOf("lock", "both", "lock_only", "home_only")
-        choose("Ayah and hadith on", listOf("Lock screen, and the photo alone on the home screen", "Lock and home screen",
+        choose("Show it on", listOf("Lock screen, and the photo alone on the home screen", "Lock and home screen",
             "Lock screen only (keep my home wallpaper)", "Home screen only (keep my lock wallpaper)"),
             keys.indexOf(Engine.load(this).where)) { change(redraw = true) { where = keys[it] } }
     }
@@ -497,18 +501,18 @@ class MainActivity : Ui() {
             .setNegativeButton("Cancel", null).show()
     }
 
-    private fun picks() = Engine.current(this).also { if (it == null) say("Pick a mood first") }
+    private fun picks() = Engine.current(this).ifEmpty { say("Pick a mood first"); null }
 
     private fun copyText() {
-        val (ayah, hadith) = picks() ?: return
-        getSystemService(ClipboardManager::class.java)
-            .setPrimaryClip(ClipData.newPlainText("Ayah and hadith", Engine.shareText(ayah, hadith)))
-        say("Copied the ayah and hadith")
+        val texts = picks() ?: return
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Noor", Engine.shareText(texts)))
+        say("Copied")
     }
 
     private fun readMore() {
-        val (ayah, hadith) = picks() ?: return
-        val pages = listOfNotNull(ayah.ref to Engine.ayahUrl(ayah), Engine.hadithUrl(hadith)?.let { hadith.ref to it })
+        val pages = (picks() ?: return).mapNotNull { t -> Engine.url(t)?.let { t.ref to it } }
+        if (pages.isEmpty()) return say("There is no page about this one")
+        if (pages.size == 1) return web(pages[0].second)
         AlertDialog.Builder(this).setTitle("Read with explanation")
             .setItems(pages.map { it.first }.toTypedArray()) { _, i -> web(pages[i].second) }
             .show()
@@ -547,6 +551,7 @@ class MainActivity : Ui() {
     private companion object {
         val TOP = 0xFF13203A.toInt()
         val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
+        val SHOWS = linkedMapOf("turns" to "Ayah one day, hadith the next", "ayah" to "One ayah", "hadith" to "One hadith", "both" to "An ayah and a hadith")
         const val SAVE = 1
         const val PHOTOS = 2
         val MAIN = Handler(Looper.getMainLooper())

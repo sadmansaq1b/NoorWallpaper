@@ -1,5 +1,7 @@
+<!-- Noor's own icons: a line like the bowl of the letter noon, and one dot of light -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:pathData="M12,6.5c-2,-1.6 -4.7,-2 -8,-2v13.5c3.3,0 6,0.4 8,2c2,-1.6 4.7,-2 8,-2v-13.5c-3.3,0 -6,0.4 -8,2zM12,6.5v13.5"
-        android:strokeColor="#FFF4F0E6" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M12,11C9.5,9 7,8.5 4,8.5V18.5C7,18.5 9.5,18.8 12,20.5C14.5,18.8 17,18.5 20,18.5V8.5C17,8.5 14.5,9 12,11ZM12,11V20.5"
+        android:strokeColor="#F4F0E6" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M10.1,5.2a1.9,1.9 0,1 0,3.8 0a1.9,1.9 0,1 0,-3.8 0" android:fillColor="#D8B670" />
 </vector>
