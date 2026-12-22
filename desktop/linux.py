@@ -173,5 +173,17 @@ def set_autostart(on: bool, command: list[str]):
         entry.write_text(text, encoding="utf-8")
 
 
+def uninstall(exe: Path):
+    image = os.environ.get("APPIMAGE")
+    if image:
+        Path(image).unlink()
+        return
+    if shutil.which("pkexec") and shutil.which("apt-get"):  # asks for the password in a window
+        if subprocess.run(["pkexec", "apt-get", "remove", "-y", "noor-al-qalb"], env=_env(),
+                          capture_output=True).returncode == 0:
+            return
+    raise OSError("run: sudo apt remove noor-al-qalb")
+
+
 def clock24() -> bool:
     return True

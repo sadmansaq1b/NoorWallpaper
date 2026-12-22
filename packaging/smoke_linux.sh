@@ -29,3 +29,7 @@ chmod +x dist/*.AppImage
 dist/*.AppImage -once
 gsettings get org.gnome.desktop.background picture-uri | tee /dev/stderr | grep -q 'noor-gnome/wallpaper_'
 echo "ok    AppImage sets the GNOME wallpaper"
+cp dist/*.AppImage /tmp/noor.AppImage
+/tmp/noor.AppImage -uninstall -all
+[ ! -e /tmp/noor.AppImage ] && [ ! -e "$NOOR_DATA" ]
+echo "ok    AppImage uninstalls"

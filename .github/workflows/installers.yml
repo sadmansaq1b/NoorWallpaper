@@ -47,7 +47,7 @@ jobs:
       matrix:
         include:
           - {name: windows, os: windows-latest}
-          - {name: mac-apple-silicon, os: macos-latest}
+          - {name: mac-apple-silicon, os: macos-15}
           - {name: mac-intel, os: macos-15-intel}
           - {name: linux, os: ubuntu-22.04}  # the oldest one, so the app also runs on older systems
     name: ${{ matrix.name }}
@@ -82,7 +82,10 @@ jobs:
 
       - name: Test on Windows
         if: runner.os == 'Windows'
-        run: python packaging/smoke.py build/app/NoorWallpaper/NoorWallpaper.exe
+        run: |
+          python packaging/smoke.py build/app/NoorWallpaper/NoorWallpaper.exe
+          if ($LASTEXITCODE) { exit 1 }
+          python packaging/smoke_setup.py
       - name: Test on macOS, installed from the dmg
         if: runner.os == 'macOS'
         run: |
@@ -90,11 +93,21 @@ jobs:
           cp -R "/tmp/noor/Noor al-Qalb.app" /Applications/
           hdiutil detach /tmp/noor
           python packaging/smoke.py "/Applications/Noor al-Qalb.app/Contents/MacOS/NoorWallpaper" shots
+          "/Applications/Noor al-Qalb.app/Contents/MacOS/NoorWallpaper" -uninstall
+          test ! -e "/Applications/Noor al-Qalb.app"
+          test ! -e ~/Library/LaunchAgents/io.github.sadmansaq1b.noorwallpaper.plist
+          echo "ok    uninstalls"
       - name: Test on Linux, the deb on XFCE and the AppImage's GNOME settings
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -qy ./dist/*.deb
           xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session bash packaging/smoke_linux.sh
+          /opt/noor-al-qalb/NoorWallpaper -run & sleep 5
+          pgrep -f "^/opt/noor-al-qalb/NoorWallpaper -run"
+          sudo apt-get remove -qy noor-al-qalb; sleep 2
+          ! pgrep -f "^/opt/noor-al-qalb/NoorWallpaper -run"
+          test ! -e /opt/noor-al-qalb
+          echo "ok    the deb uninstalls and stops the engine"
 
       - uses: actions/upload-artifact@v7
         if: always()

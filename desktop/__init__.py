@@ -13,6 +13,7 @@ Each module has the same functions:
     load_fonts(paths)          make font files visible to Tk in this process
     style_window(root)
     set_autostart(on, command) start the engine at login
+    uninstall(exe)             take the app away, or raise OSError with what to do instead
     clock24()                  does the clock count to 24?
 and three constants:
     NEW_NAME_EACH_TIME         True if the desktop ignores a changed file with the same name

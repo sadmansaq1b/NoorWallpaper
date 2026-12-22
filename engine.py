@@ -502,6 +502,24 @@ def start_in_background():
         log.exception("could not start the engine")
 
 
+def uninstall(everything=False):
+    """Take the app away. The user's photos, settings and saved wallpapers stay, unless everything is True."""
+    if not FROZEN:
+        raise OSError("this copy runs from its source: use uninstall.bat, or delete the folder")
+    if desktop.HAS_INSTALLER:
+        desktop.uninstall(Path(sys.executable))  # stops the engine and asks about the files itself
+        return
+    stop_running()
+    desktop.set_autostart(False, [])
+    try:
+        desktop.uninstall(Path(sys.executable))
+    except Exception:
+        start_in_background()  # still installed, so as it was
+        raise
+    if everything:
+        shutil.rmtree(DATA_DIR, ignore_errors=True)
+
+
 def _read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -579,6 +597,12 @@ def main(argv):
             import widget
             ok = widget.stop() and ok
         return 0 if ok else 1
+    elif args and args[0] == "uninstall":
+        try:
+            uninstall(everything="-all" in args)
+        except OSError as e:
+            print(e)
+            return 1
     elif args and args[0] == "widget":
         import widget
         widget.run()

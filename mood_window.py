@@ -433,7 +433,32 @@ class App:
                                         ("HadeethEnc.com", "https://hadeethenc.com"))):
             self.button(links, name, (lambda t=to: webbrowser.open(t)) if to else lambda: desktop.open_folder(engine.HOME),
                         (INNER - 30) / 4, 38, size=13, fg=MUTED).pack(side="left", padx=(0 if i == 0 else self.px(10), 0))
-        self.label(page, "Free and open source. No ads, no accounts, no tracking.", 12, MUTED).pack(pady=(self.px(14), 0))
+        foot = tk.Frame(page, bg=NIGHT)
+        foot.pack(fill="x", pady=(self.px(12), 0))
+        self.label(foot, "Free and open source. No ads, no accounts, no tracking.", 12, MUTED).pack(side="left")
+        if engine.FROZEN:
+            self.button(foot, "Uninstall Noor", self.ask_uninstall, 120, 28, size=12, fill=NIGHT, fg=MUTED).pack(side="right")
+
+    def ask_uninstall(self):
+        if desktop.HAS_INSTALLER:  # its uninstaller asks
+            return self.uninstall(False)
+        self.turn += 1
+        for w in self.body.winfo_children():
+            w.destroy()
+        page = self.body
+        self.title(page, "Uninstall Noor?", "It stops changing your wallpaper and goes away. Today's wallpaper stays until you choose another.")
+        for text, cmd in (("Uninstall, but keep my photos and settings", lambda: self.uninstall(False)),
+                          ("Uninstall and delete my photos and settings too", lambda: self.uninstall(True)),
+                          ("Cancel", self.again)):
+            self.button(page, text, cmd, 420, 48, left=True).pack(anchor="w", pady=(0, self.px(10)))
+
+    def uninstall(self, everything):
+        try:
+            engine.uninstall(everything)
+        except OSError as e:
+            self.again()
+            return self.say(f"Couldn't uninstall from here: {e}", ok=False, stay=True)
+        self.root.destroy()
 
     # ── actions ──
     def say(self, msg, ok=True, stay=False):

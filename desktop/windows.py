@@ -1,6 +1,8 @@
 """Windows: wallpaper, screen, engine lock and window details."""
 import ctypes
 import os
+import shutil
+import sys
 import time
 import zlib
 from pathlib import Path
@@ -11,7 +13,21 @@ HAS_WIDGET = True
 
 
 def data_dir() -> Path:
-    return Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "NoorWallpaper"
+    """%LOCALAPPDATA%\\NoorWallpaper. If the app was installed on another drive, C: may well be full, so
+    the data is there too: in the folder "data" next to the app. noor.iss has the same rule."""
+    usual = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "NoorWallpaper"
+    app = Path(sys.executable).parent
+    if not getattr(sys, "frozen", False) or app.drive.lower() == usual.drive.lower():
+        return usual
+    here = app / "data"
+    if not here.exists() and (usual / "config.json").exists():
+        try:  # installed on C: before: bring the settings, history and photos along, and leave the old ones
+            tmp = app / f"data.{os.getpid()}.tmp"
+            shutil.copytree(usual, tmp, ignore=shutil.ignore_patterns("wallpaper_*.png", "engine.*", "widget.lock", "*.tmp*"))
+            tmp.rename(here)
+        except OSError:  # another Noor process was first
+            shutil.rmtree(tmp, ignore_errors=True)
+    return here
 
 
 def prepare():
@@ -116,6 +132,14 @@ def style_window(root):
 
 def set_autostart(on: bool, command: list[str]):
     pass  # the installer (or install.bat) makes a Startup shortcut
+
+
+def uninstall(exe: Path):
+    """Inno Setup's uninstaller asks everything itself."""
+    found = sorted(exe.parent.glob("unins*.exe"))
+    if not found:
+        raise OSError("use Windows Settings, Apps")
+    os.startfile(str(found[-1]))
 
 
 def clock24() -> bool:

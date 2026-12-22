@@ -78,6 +78,9 @@ def linux(app: Path, out: Path, work: Path, version: str, _):
         "Maintainer: sadmansaq1b <sadmansaq1b@users.noreply.github.com>\n"
         "Homepage: https://github.com/sadmansaq1b/noor-al-qalb\n"
         "Description: A new wallpaper every day with an ayah and a hadith for your mood\n")
+    (deb / "DEBIAN/prerm").write_text(  # not when it is only being updated
+        '#!/bin/sh\n[ "$1" = remove ] && pkill -f "^/opt/noor-al-qalb/NoorWallpaper -run"\nexit 0\n')
+    (deb / "DEBIAN/prerm").chmod(0o755)
     run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", deb, out / f"noor-al-qalb_{version}_amd64.deb")
 
     tool = os.environ.get("APPIMAGETOOL")

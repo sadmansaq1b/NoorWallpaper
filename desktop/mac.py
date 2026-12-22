@@ -128,5 +128,23 @@ def set_autostart(on: bool, command: list[str]):
         plist.write_bytes(data)
 
 
+def uninstall(exe: Path):
+    """Put the app in the Trash."""
+    app = next((p for p in exe.parents if p.suffix == ".app"), None)
+    if app is None or str(app).startswith("/Volumes/"):
+        raise OSError("drag Noor al-Qalb from Applications to the Trash")
+    o, P = _ObjC(), ctypes.c_void_p
+    pool = o.send(o.send(o.cls("NSAutoreleasePool"), "alloc"), "init")
+    try:
+        text = o.send(o.cls("NSString"), "stringWithUTF8String:", str(app).encode(), types=(ctypes.c_char_p,))
+        url = o.send(o.cls("NSURL"), "fileURLWithPath:", text, types=(P,))
+        files = o.send(o.cls("NSFileManager"), "defaultManager")
+        if not o.send(files, "trashItemAtURL:resultingItemURL:error:", url, None, None, types=(P, P, P),
+                      returns=ctypes.c_bool):
+            raise OSError("drag Noor al-Qalb from Applications to the Trash")
+    finally:
+        o.send(pool, "drain", returns=None)
+
+
 def clock24() -> bool:
     return True
