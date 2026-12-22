@@ -90,7 +90,8 @@ Keep each PR to one change. Include a preview image if you touch the layout, and
 
 ## Releasing
 1. Raise `VERSION` in `engine.py` and commit.
-2. Push a tag with the same number, for example `v1.2.0`. GitHub builds the Windows installer and
-   puts it in a draft release.
+2. Push a tag with the same number, for example `v1.2.0`. GitHub builds and tests the Windows,
+   macOS and Linux installers and puts them in one draft release. A branch named `installers/...` does
+   the same without a release.
 3. Attach the two promo videos to the draft (the README links to them in the latest release), check
    the notes, and publish.

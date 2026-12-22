@@ -45,11 +45,12 @@ In `fonts/`, each with its licence file alongside:
 - Inter: Rasmus Andersson (`OFL-inter.txt`)
 
 ## Photos
-No photos are included in the repo. The Windows installer includes the public-domain (CC0) photos
+No photos are included in the repo. The installers include the public-domain (CC0) photos
 listed in [backgrounds/README.md](backgrounds/README.md), with links to the photographers. That file
 also credits the other photos the download script fetches.
 
 ## Software in the installer
-The Windows installer also contains Python (PSF licence), Tcl/Tk, Pillow, hijridate, uharfbuzz with
+The installers also contain Python (PSF licence), Tcl/Tk, Pillow, hijridate, uharfbuzz with
 HarfBuzz, and freetype-py with FreeType. The licences of the Python packages are in the app folder,
-under `_internal`, in the folders ending in `.dist-info`. Built with PyInstaller and Inno Setup.
+under `_internal`, in the folders ending in `.dist-info`. Built with PyInstaller, Inno Setup (Windows)
+and appimagetool (Linux).

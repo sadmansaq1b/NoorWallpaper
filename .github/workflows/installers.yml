@@ -23,11 +23,17 @@ jobs:
       - name: Tag matches VERSION in engine.py
         if: github.ref_type == 'tag'
         run: grep -qx "VERSION = \"${GITHUB_REF_NAME#v}\"" engine.py
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: saved
         with:
           path: backgrounds
           key: photos-${{ hashFiles('sources/photos.json', 'backgrounds/README.md') }}
       - run: python3 get_backgrounds.py --moods
+      - uses: actions/cache/save@v6
+        if: steps.saved.outputs.cache-hit != 'true'
+        with:
+          path: backgrounds
+          key: ${{ steps.saved.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v7
         with:
           name: photos

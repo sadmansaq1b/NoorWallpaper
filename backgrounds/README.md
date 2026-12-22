@@ -9,7 +9,7 @@ backgrounds.
 that mood, the wallpaper uses those. Photos directly in this folder are for days without a mood,
 and for moods that have no subfolder.
 
-The Windows installer comes with the public-domain photos listed below. Your own photos go in the
+The installers come with the public-domain photos listed below. Your own photos go in the
 `backgrounds` folder inside *My photos and settings* (Start menu, Noor Wallpaper).
 
 Photos are **not included in the repo**, to keep it small. Double-click `get_backgrounds.bat`

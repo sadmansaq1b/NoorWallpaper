@@ -1,7 +1,7 @@
 # Noor Wallpaper
 
 Every day, a new wallpaper with one ayah (Arabic and English) and one hadith.
-The picks follow the Hijri date and your mood. Windows only, no admin rights needed.
+The picks follow the Hijri date and your mood. For Windows, macOS and Linux.
 
 [![Set Mood: one click and the wallpaper changes](docs/set-mood.webp)](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest/download/NoorWallpaper-promo.mp4)
 
@@ -19,17 +19,47 @@ The picks follow the Hijri date and your mood. Windows only, no admin rights nee
 - Idles at about 0% CPU and 25 MB of RAM. No tray icon, no sound
 
 ## Install
-1. Download `NoorWallpaper-Setup-<version>.exe` from the
-   [latest release](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest) and open it.
-2. Click through. It needs no admin rights and no Python, and comes with 75 photos.
+Download the file for your system from the
+[latest release](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest). None of them need
+Python, and all come with 75 photos.
 
-The installer isn't signed, so Windows may say "Windows protected your PC". Choose **More info**,
-then **Run anyway**.
+| System | File |
+|---|---|
+| Windows 10 and 11 | `NoorWallpaper-Setup-<version>.exe` |
+| Mac with an M chip | `NoorWallpaper-<version>-apple-silicon.dmg` |
+| Mac with an Intel chip | `NoorWallpaper-<version>-intel.dmg` |
+| Ubuntu, Debian, Mint | `noor-wallpaper_<version>_amd64.deb` |
+| Other Linux | `NoorWallpaper-<version>-x86_64.AppImage` |
 
-- **Update:** run the newer installer. Your settings, history and own photos are kept.
-- **Uninstall:** Windows Settings, Apps, Noor Wallpaper. Your files stay in
-  `%LOCALAPPDATA%\NoorWallpaper`. Delete that folder too if you don't want them.
-- **Coming from the `install.bat` version?** Run its `uninstall.bat` first.
+The Mac and Linux versions are new and have only been tested on GitHub's build machines. If something
+looks wrong on yours, please [open an issue](https://github.com/sadmansaq1b/NoorWallpaper/issues).
+
+**Windows.** Open the file and click through. No admin rights needed. The installer isn't signed, so
+Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**.
+Coming from the `install.bat` version? Run its `uninstall.bat` first.
+
+**Mac.** Open the file and drag Noor Wallpaper to Applications, then open it from there. The app isn't
+signed by Apple, so the first time macOS blocks it: go to System Settings, Privacy & Security, scroll
+down and choose **Open Anyway**.
+
+**Linux.** Install the `.deb` with `sudo apt install ./noor-wallpaper_<version>_amd64.deb`, or make the
+AppImage executable and open it (some systems need `libfuse2` for AppImages). It knows GNOME, KDE Plasma,
+XFCE, Cinnamon, MATE, LXQt, LXDE and sway, and uses `feh` elsewhere.
+
+On Mac and Linux, open the app once: from then on it starts by itself when you log in.
+
+- **Update:** install the newer version over the old one, then on Mac and Linux open it once. Your
+  settings, history and own photos are kept.
+- **Uninstall on Windows:** Windows Settings, Apps, Noor Wallpaper.
+- **Uninstall on Mac:** run the two lines below, then move the app to the Trash.
+  ```
+  "/Applications/Noor Wallpaper.app/Contents/MacOS/NoorWallpaper" -stop
+  rm ~/Library/LaunchAgents/io.github.sadmansaq1b.noorwallpaper.plist
+  ```
+- **Uninstall on Linux:** `noor-wallpaper -stop`, then `sudo apt remove noor-wallpaper`, or delete the
+  AppImage.
+
+Your files stay after uninstalling. Delete the folder below too if you don't want them.
 
 ## Using it
 **Set Mood** shows a mood picker. Click a mood and the wallpaper updates straight away.
@@ -43,9 +73,13 @@ With `mood_resets_daily: true`,
 the mood clears each morning.
 
 ## Your own backgrounds
-In the installed app, open **My photos and settings** from the Start menu (under Noor Wallpaper).
-The `backgrounds` folder, `config.json` and `saved` are there. When running from source they are
-in the repo folder.
+The `backgrounds` folder, `config.json` and `saved` are in your Noor Wallpaper folder:
+- **Windows:** open **My photos and settings** from the Start menu, under Noor Wallpaper
+  (`%LOCALAPPDATA%\NoorWallpaper`)
+- **Mac:** `~/Library/Application Support/NoorWallpaper`
+- **Linux:** `~/.local/share/NoorWallpaper`
+
+When running from source they are in the repo folder.
 
 Put `.jpg`, `.png` or `.webp` photos in the `backgrounds` folder. The engine picks one photo
 per day and avoids recent ones. It darkens the text side as much as each photo needs, so the text
@@ -70,6 +104,7 @@ Credits are in [backgrounds/README.md](backgrounds/README.md).
 | `mood_resets_daily` | `true` | Clear the mood each new day |
 | `photo_follows_mood` | `true` | Use the photos in `backgrounds\<mood>` for that mood |
 | `soften_photos` | `true` | Soften and tint the photo to suit the mood. `false` shows photos as they are |
+| `start_at_login` | `true` | Mac and Linux only. After changing it, open the app once |
 
 Changes take effect at the next check. From source, `python engine.py -once` applies one immediately.
 
@@ -88,19 +123,20 @@ Full details, rules and examples are in [CONTRIBUTING.md](CONTRIBUTING.md).
   muharram ashura rajab shaban sacred_month`) and `general`.
 
 ## Run from source
-For developers, or if you prefer not to use the installer. Clone the repo into a permanent folder,
+For developers. On Windows, clone the repo into a permanent folder,
 install Python 3.10+ (tick "Add python.exe to PATH") and double-click `install.bat`. It installs the
 libraries, adds the engine to Startup and puts **Set Mood** on your Desktop. `uninstall.bat` undoes
-that.
+that. On Mac and Linux, run `pip install -r requirements.txt`, then `python mood.pyw` for the window or
+`python engine.py -run` for the engine (Python needs Tk: `python3-tk` on Debian and Ubuntu).
 
 ```
 python engine.py -preview 2026-11-27 anxious   # writes previews/preview_2026-11-27_anxious.png
 python engine.py -once                         # render and set today's wallpaper now
 ```
-Rendered wallpapers (the last 3 are kept) and `engine.log` are in `%LOCALAPPDATA%\NoorWallpaper\`.
+Rendered wallpapers (the last 3 are kept) and `engine.log` are in the Noor Wallpaper folder listed above.
 `state.json` (current mood, shuffle and what was shown before) is in the repo folder.
 
-To build the installer yourself, see the top of [tools/build_windows.py](tools/build_windows.py).
+To build an installer yourself, see the top of [tools/build_app.py](tools/build_app.py).
 
 ## Contributing
 Pull requests are welcome, especially corrections to hadith references and English meanings.

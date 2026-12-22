@@ -12,8 +12,8 @@ body:
   - type: input
     id: windows
     attributes:
-      label: Windows version and screen resolution
-      placeholder: Windows 11 23H2, 2560x1440 at 125%
+      label: System, version and screen resolution
+      placeholder: Windows 11 23H2, 2560x1440 at 125% (on Linux, also the desktop, such as GNOME)
   - type: textarea
     id: log
     attributes:

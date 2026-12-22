@@ -73,35 +73,55 @@ def commons_url(title: str) -> str:
     return "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(title) + "?width=1920"
 
 
-def fetch_mood_photo(p: dict, dest: Path) -> str:
+def fetch_mood_photo(p: dict, dest: Path) -> tuple[str, int]:
+    """The result, and the seconds to wait before trying again (0 if there is no point)."""
     out = (dest if p["mood"] == "general" else dest / p["mood"]) / p["file"]
     if out.exists():
-        return "there"
+        return "there", 0
     out.parent.mkdir(parents=True, exist_ok=True)
-    for wait in (3, 10, None):
-        try:
-            fetch(commons_url(p["title"]), out)
-            return "saved"
-        except urllib.error.HTTPError as e:
-            if e.code != 429 or wait is None:  # 429: asked to slow down
-                return f"FAILED ({e})"
-            asked = e.headers.get("Retry-After", "")
-            time.sleep(min(60, int(asked) + 1) if asked.isdigit() else wait)
-        except Exception as e:
-            return f"FAILED ({e})"
+    try:
+        fetch(commons_url(p["title"]), out)
+        return "saved", 0
+    except urllib.error.HTTPError as e:
+        asked = e.headers.get("Retry-After", "")
+        wait = int(asked) + 1 if asked.isdigit() else 15
+        return f"FAILED ({e})", wait if e.code == 429 or e.code >= 500 else 0
+    except Exception as e:  # a dropped connection, for example
+        return f"FAILED ({e})", 15
 
 
 def mood_photos(dest: Path) -> int:
     photos = json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8"))
     print(f"{len(photos)} public-domain photos from Wikimedia Commons")
-    results = []
+    done = {"saved": 0, "there": 0}
+    failed = 0
+    later = []
+
+    def report(p, res):
+        if res != "there":
+            print(f"  {p['mood']}: {p['file']}  {res}", flush=True)
+        done[res] = done.get(res, 0) + 1
+
     with cf.ThreadPoolExecutor(2) as ex:  # two at a time is what Wikimedia asks for
-        for p, res in zip(photos, ex.map(lambda p: fetch_mood_photo(p, dest), photos)):
-            results.append(res)
-            if res != "there":
-                print(f"  {p['mood']}: {p['file']}  {res}")
-    failed = sum(r.startswith("FAILED") for r in results)
-    print(f"  {results.count('saved')} downloaded, {results.count('there')} already there, {failed} failed.\n")
+        for p, (res, wait) in zip(photos, ex.map(lambda p: fetch_mood_photo(p, dest), photos)):
+            if wait:
+                later.append((p, wait))
+            else:
+                report(p, res)
+                failed += res.startswith("FAILED")
+    if later:  # Wikimedia asked to slow down: one at a time, as slowly as it wants
+        print(f"  {len(later)} more to fetch slowly, please wait...", flush=True)
+        time.sleep(min(120, max(w for _, w in later)))
+    for p, _ in later:
+        for attempt in range(4):
+            res, wait = fetch_mood_photo(p, dest)
+            if not wait or wait > 300 or attempt == 3:
+                break
+            time.sleep(wait)
+        report(p, res)
+        failed += res.startswith("FAILED")
+        time.sleep(1)
+    print(f"  {done['saved']} downloaded, {done['there']} already there, {failed} failed.\n")
     return failed
 
 
