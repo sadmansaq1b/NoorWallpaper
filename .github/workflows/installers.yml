@@ -1,0 +1,123 @@
+name: installers
+
+# Pushing a tag such as v1.2.0 builds the installers for Windows, macOS and Linux and attaches them
+# to one draft release. Branches named installers/... build and test them without a release.
+on:
+  push:
+    tags: ["v*"]
+    branches: ["installers/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  photos:
+    # downloaded once, then shared, so Wikimedia isn't asked four times
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches VERSION in engine.py
+        if: github.ref_type == 'tag'
+        run: grep -qx "VERSION = \"${GITHUB_REF_NAME#v}\"" engine.py
+      - uses: actions/cache@v6
+        with:
+          path: backgrounds
+          key: photos-${{ hashFiles('sources/photos.json', 'backgrounds/README.md') }}
+      - run: python3 get_backgrounds.py --moods
+      - uses: actions/upload-artifact@v7
+        with:
+          name: photos
+          path: backgrounds
+          retention-days: 1
+
+  build:
+    needs: photos
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: windows, os: windows-latest}
+          - {name: mac-apple-silicon, os: macos-latest}
+          - {name: mac-intel, os: macos-15-intel}
+          - {name: linux, os: ubuntu-22.04}  # the oldest one, so the app also runs on older systems
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt pyinstaller==6.22.3
+      - run: python tools/check_content.py
+      - uses: actions/download-artifact@v8
+        with:
+          name: photos
+          path: backgrounds
+
+      - name: Install Inno Setup if the runner doesn't have it
+        if: runner.os == 'Windows'
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Linux tools and a desktop to test on
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends xvfb xfce4-session xfwm4 xfdesktop4 xfconf dbus-x11 \
+            x11-xserver-utils imagemagick xdotool libxft2 gsettings-desktop-schemas libglib2.0-bin
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+
+      - run: python tools/build_app.py
+
+      - name: Test on Windows
+        if: runner.os == 'Windows'
+        run: python packaging/smoke.py build/app/NoorWallpaper/NoorWallpaper.exe
+      - name: Test on macOS, installed from the dmg
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint /tmp/noor
+          cp -R "/tmp/noor/Noor Wallpaper.app" /Applications/
+          hdiutil detach /tmp/noor
+          python packaging/smoke.py "/Applications/Noor Wallpaper.app/Contents/MacOS/NoorWallpaper" shots
+      - name: Test on Linux, the deb on XFCE and the AppImage's GNOME settings
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -qy ./dist/*.deb
+          xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session bash packaging/smoke_linux.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.name }}
+          path: shots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.name }}
+          path: dist/*
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: dist
+      - name: Attach everything to a draft release
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "Noor Wallpaper ${GITHUB_REF_NAME#v}"
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber

@@ -18,7 +18,7 @@ jobs:
       - name: Arabic matches quran.json, every glyph renders, everything fits
         run: python tools/check_content.py
       - name: Code compiles
-        run: python -m py_compile engine.py wallpaper_core.py build_content.py mood.pyw get_backgrounds.py packaging/app.py tools/build_library.py tools/build_windows.py
+        run: python -m py_compile engine.py wallpaper_core.py build_content.py mood.pyw mood_window.py get_backgrounds.py packaging/app.py tools/build_library.py tools/build_app.py
       - name: Render previews for key dates
         run: |
           python engine.py -preview 2026-11-27 anxious

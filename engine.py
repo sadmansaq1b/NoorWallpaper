@@ -1,20 +1,20 @@
-"""Noor Wallpaper: Windows engine.
+"""Noor Wallpaper: the engine, shared by Windows, macOS and Linux (see desktop/ for what differs).
 
     pythonw engine.py                   run the background loop (used by the Startup shortcut)
     python  engine.py -once             render today's wallpaper, set it, exit
     python  engine.py -preview DATE MOOD  render a preview PNG into previews/ (MOOD may be "-")
     python  engine.py -stop             ask a running engine to exit
 
-Rendered wallpapers, log and lock: %LOCALAPPDATA%\\NoorWallpaper\\
+Rendered wallpapers, log and lock are in the data folder: %LOCALAPPDATA%\\NoorWallpaper,
+~/Library/Application Support/NoorWallpaper or ~/.local/share/NoorWallpaper.
 config.json, state.json, saved/ and your own backgrounds/ are next to this file, or in that
 same folder for the installed app, where updates don't touch them.
 
-For tests: NOOR_DATA=<folder> replaces %LOCALAPPDATA%\\NoorWallpaper, NOOR_DRY_RUN=1 renders
+For tests: NOOR_DATA=<folder> replaces the data folder, NOOR_DRY_RUN=1 renders
 without changing the desktop.
 """
 from __future__ import annotations
 
-import ctypes
 import datetime as dt
 import json
 import logging
@@ -22,17 +22,18 @@ import os
 import random
 import re
 import shutil
+import subprocess
 import sys
 import time
-import zlib
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+
+import desktop
 
 VERSION = "1.2.0"
 ROOT = Path(__file__).resolve().parent  # program files: read-only in the installed app
 FROZEN = bool(getattr(sys, "frozen", False))  # True in the installed app
-DATA_DIR = Path(os.environ.get("NOOR_DATA") or
-                Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "NoorWallpaper")
+DATA_DIR = Path(os.environ.get("NOOR_DATA") or desktop.data_dir())
 HOME = DATA_DIR if FROZEN else ROOT  # the user's own files
 CONFIG_PATH = HOME / "config.json"
 STATE_PATH = HOME / "state.json"
@@ -54,6 +55,8 @@ DEFAULT_CONFIG = {
     "photo_follows_mood": True,
     "soften_photos": True,
 }
+if not desktop.HAS_INSTALLER:
+    DEFAULT_CONFIG["start_at_login"] = True
 
 log = logging.getLogger("noor")
 
@@ -67,22 +70,6 @@ def setup_logging():
     h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%d %H:%M:%S"))
     log.addHandler(h)
     log.setLevel(logging.INFO)
-
-
-def _dpi_aware():
-    try:
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # per-monitor aware
-    except Exception:
-        try:
-            ctypes.windll.user32.SetProcessDPIAware()
-        except Exception:
-            pass
-
-
-def screen_size() -> tuple[int, int]:
-    u = ctypes.windll.user32
-    w, h = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
-    return (w, h) if w > 0 and h > 0 else (1920, 1080)
 
 
 def _read_json(path: Path, default):
@@ -243,7 +230,10 @@ def source_urls(ayah, hadith) -> list[str]:
 
 def save_copy() -> Path:
     """Copy the current wallpaper into saved/, so it isn't cleaned up."""
-    src = DATA_DIR / f"wallpaper_{dt.date.today().isoformat()}.png"
+    files = sorted(DATA_DIR.glob("wallpaper_*.png"))
+    if not files:
+        raise FileNotFoundError(2, "no wallpaper yet")
+    src = files[-1]
     out = HOME / "saved" / f"noor_{dt.datetime.now():%Y-%m-%d_%H%M%S}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, out)
@@ -256,16 +246,8 @@ def render_key(today, st, size) -> str:
 
 
 def set_wallpaper(path: Path):
-    if os.environ.get("NOOR_DRY_RUN"):
-        return
-    import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Desktop", 0, winreg.KEY_SET_VALUE) as k:
-        winreg.SetValueEx(k, "WallpaperStyle", 0, winreg.REG_SZ, "10")  # fill
-        winreg.SetValueEx(k, "TileWallpaper", 0, winreg.REG_SZ, "0")
-    SPI_SETDESKWALLPAPER, SPIF_UPDATE_SENDCHANGE = 20, 3
-    ok = ctypes.windll.user32.SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, str(path), SPIF_UPDATE_SENDCHANGE)
-    if not ok:
-        raise ctypes.WinError()
+    if not os.environ.get("NOOR_DRY_RUN"):
+        desktop.set_wallpaper(path)
 
 
 def _cleanup_old():
@@ -282,15 +264,16 @@ def apply(force: bool = False) -> bool:
     Safe to call from mood.pyw in-process. Returns True if it rendered."""
     import wallpaper_core as core
     setup_logging()
-    _dpi_aware()
+    desktop.prepare()
     cfg = load_config()
     today = dt.date.today()
     st = load_state(cfg, today)
-    size = screen_size()
+    size = desktop.screen_size()
     bg = choose_background(cfg, st, today)
     key = render_key(today, st, size)
-    out = DATA_DIR / f"wallpaper_{today.isoformat()}.png"
-    if not force and st.get("last_rendered") == key and out.exists():
+    stamp = f"_{dt.datetime.now():%H%M%S}" if desktop.NEW_NAME_EACH_TIME else ""
+    out = DATA_DIR / f"wallpaper_{today.isoformat()}{stamp}.png"
+    if not force and st.get("last_rendered") == key and any(DATA_DIR.glob(f"wallpaper_{today.isoformat()}*.png")):
         save_state(st)  # persist any daily reset
         return False
 
@@ -309,7 +292,7 @@ def apply(force: bool = False) -> bool:
         img, sel = core.render_wallpaper(today, st["mood"], size, background=None, **opts)
     remember(st, pkey, sel)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(".tmp.png")
+    tmp = DATA_DIR / "render.tmp.png"
     img.save(tmp, optimize=False)
     for _ in range(5):  # Explorer can briefly hold the old file
         try:
@@ -330,53 +313,68 @@ def apply(force: bool = False) -> bool:
 
 # ── loop ─────────────────────────────────────────────────────────────
 def _acquire_lock():
-    import msvcrt
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    fh = open(LOCK_PATH, "a+")
-    try:
-        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-    except OSError:
-        fh.close()
-        return None
-    fh.seek(0); fh.truncate(); fh.write(str(os.getpid())); fh.flush()
-    return fh  # held open (and locked) until the process exits
-
-
-def _stop_event(create: bool):
-    """Named Windows event that asks the running engine to exit. One per data folder."""
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.CreateEventW.restype = k.OpenEventW.restype = ctypes.c_void_p
-    name = f"Local\\NoorWallpaperStop-{zlib.crc32(str(DATA_DIR).lower().encode()):08x}"
-    h = k.CreateEventW(None, True, False, name) if create else k.OpenEventW(0x0002, False, name)
-    return k, ctypes.c_void_p(h) if h else None
+    return desktop.lock(LOCK_PATH)
 
 
 def stop_running(timeout: float = 20) -> bool:
     """Ask the engine to exit and wait until it has. True if none is running afterwards."""
-    k, h = _stop_event(create=False)
-    if h:
-        k.SetEvent(h)
-        k.CloseHandle(h)
+    asked = desktop.ask_to_stop(DATA_DIR, LOCK_PATH)
     end = time.time() + timeout
     while time.time() < end:
         lock = _acquire_lock()
         if lock:
             lock.close()
             return True
-        if not h:  # an engine from before 1.2, which can't be asked
+        if not asked:
             return False
         time.sleep(0.2)
     return False
 
 
+def _command(*args) -> list[str]:
+    """How to start this program again."""
+    if not FROZEN:
+        return [sys.executable, str(ROOT / "engine.py"), *args]
+    return [os.environ.get("APPIMAGE") or sys.executable, *args]
+
+
+def start_in_background():
+    """macOS and Linux have no installer to do this: when the window opens, make sure the engine
+    is running, from this version, and starts at login."""
+    if desktop.HAS_INSTALLER or not FROZEN or os.environ.get("NOOR_DRY_RUN"):
+        return
+    setup_logging()
+    try:
+        cmd = _command("-run")
+        desktop.set_autostart(bool(load_config()["start_at_login"]), cmd)
+        running = DATA_DIR / "engine.version"
+        lock = _acquire_lock()
+        if lock:
+            lock.close()
+        elif _read_text(running) == VERSION:
+            return
+        else:
+            stop_running()
+        env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")  # a program of its own, not a child
+        subprocess.Popen(cmd, env=env, start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        log.exception("could not start the engine")
+
+
+def _read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
 def _trim_memory():
-    """After a render, drop the big image buffers and hand pages back to Windows."""
+    """After a render, drop the big image buffers."""
     import gc
     gc.collect()
-    try:
-        ctypes.windll.psapi.EmptyWorkingSet(ctypes.windll.kernel32.GetCurrentProcess())
-    except Exception:
-        pass
+    desktop.trim_memory()
 
 
 def run_loop():
@@ -385,8 +383,9 @@ def run_loop():
     if lock is None:
         log.info("another engine is already running; exiting")
         return
-    log.info("engine started (pid %s)", os.getpid())
-    k, stop = _stop_event(create=True)
+    log.info("engine %s started (pid %s)", VERSION, os.getpid())
+    stop = desktop.Stopper(DATA_DIR)
+    (DATA_DIR / "engine.version").write_text(VERSION, encoding="utf-8")
     last_full = 0.0
     last_day = None
     while True:
@@ -403,22 +402,20 @@ def run_loop():
         except Exception:
             log.exception("check failed")
             last_full = time.time()
-        if stop is None:
-            time.sleep(60)
-        elif k.WaitForSingleObject(stop, 60_000) == 0:  # asked to exit
+        if stop.wait(60):
             log.info("engine stopped")
             return
 
 
 def preview(date_s: str, mood: str | None):
     import wallpaper_core as core
-    _dpi_aware()
+    desktop.prepare()
     cfg = load_config()
     day = dt.date.fromisoformat(date_s)
     mood = None if mood in (None, "-", "none") else mood
     files = list_backgrounds(cfg, mood)
     bg = random.Random(f"bg|{day.isoformat()}").choice(files) if files else None
-    img, sel = core.render_wallpaper(day, mood, screen_size(), hijri_offset=int(cfg["hijri_offset"]),
+    img, sel = core.render_wallpaper(day, mood, desktop.screen_size(), hijri_offset=int(cfg["hijri_offset"]),
                                      background=bg, text_side=cfg["text_side"], soft=bool(cfg["soften_photos"]))
     out_dir = HOME / "previews"
     out_dir.mkdir(parents=True, exist_ok=True)

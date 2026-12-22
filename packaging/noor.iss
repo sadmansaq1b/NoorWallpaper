@@ -1,4 +1,4 @@
-; Inno Setup recipe for the Windows installer. Run it through tools/build_windows.py, which passes
+; Inno Setup recipe for the Windows installer. Run it through tools/build_app.py, which passes
 ; AppVersion, Source and Out. Installs for the current user only, so no admin rights are needed.
 #ifndef AppName
   #define AppName "Noor Wallpaper"

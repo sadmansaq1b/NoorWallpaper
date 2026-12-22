@@ -1,4 +1,4 @@
-"""Entry point of the installed app, NoorWallpaper.exe.
+"""Entry point of the installed app, NoorWallpaper.exe on Windows.
 
     NoorWallpaper.exe          the Set Mood window
     NoorWallpaper.exe -run     the background engine (started at sign-in)
@@ -11,6 +11,6 @@ import engine
 if len(sys.argv) > 1:
     sys.exit(engine.main(sys.argv[1:]))
 
-import mood
+import mood_window
 
-mood.main()
+mood_window.main()
