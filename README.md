@@ -54,6 +54,10 @@ change that, and the Hijri date, at the bottom of the app. The app has no intern
 wallpapers stop changing, turn off battery saving for Noor Wallpaper in the phone's settings: some brands
 stop apps in the background. Your own photos aren't supported on Android yet.
 
+On Pixels and some other phones, a very large two-line clock covers the ayah when there are no notifications.
+Turn it off in the phone's lock screen settings (on a Pixel: Settings, Display, Lock screen, "Dynamic clock";
+the name differs between versions).
+
 On Mac and Linux, open the app once: from then on it starts by itself when you log in.
 
 - **Update:** install the newer version over the old one, then on Mac and Linux open it once. Your
