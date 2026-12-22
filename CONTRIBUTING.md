@@ -84,6 +84,11 @@ no people as the subject and calm space on the right for the text. Add the credi
 - A review of the mood tags in `sources/` by someone with knowledge of tafsir and hadith
 - A dark title bar for the Set Mood window on Windows 10
 
+## The Android app
+It is in `android/`, in Kotlin with no libraries, and takes its texts, fonts and photos from the rest of the
+repo. `Picks.kt` follows `select()` in `wallpaper_core.py`: change both together. The emulator test compares
+them over 2,000 cases.
+
 ## Pull requests
 Keep each PR to one change. Include a preview image if you touch the layout, and run
 `python tools/check_content.py` before pushing.
@@ -92,6 +97,9 @@ Keep each PR to one change. Include a preview image if you touch the layout, and
 1. Raise `VERSION` in `engine.py` and commit.
 2. Push a tag with the same number, for example `v1.2.0`. GitHub builds and tests the Windows,
    macOS and Linux installers and puts them in one draft release. A branch named `installers/...` does
-   the same without a release.
+   the same without a release, and `android/...` does it for the Android app.
+   The APK only goes into the release if the repo has the secrets `ANDROID_KEYSTORE_BASE64` and
+   `ANDROID_KEYSTORE_PASSWORD`. Phones accept an update only if it is signed with the same key as before,
+   so keep that key and its password safe, and never commit them.
 3. Attach the two promo videos to the draft (the README links to them in the latest release), check
    the notes, and publish.

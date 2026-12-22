@@ -27,8 +27,11 @@ object Engine {
         var lastRendered by text("last_rendered")
         /** Added to the Umm al-Qura date. -1 matches moon sighting in Bangladesh. */
         var hijriOffset by number("hijri_offset", -1)
-        /** "both", "lock" or "home" */
-        var where by text("where")
+        /** Where the text goes: "lock" (and the photo alone on the home screen), "both", "lock_only" or "home_only". */
+        private var place by text("where")
+        var where: String
+            get() = place ?: "lock"
+            set(v) { place = v }
         /** Off until the first wallpaper is set, so opening the app changes nothing. */
         var daily by flag("daily")
 
@@ -117,13 +120,19 @@ object Engine {
 
         val hijri = toHijri(today, st.hijriOffset)
         val sel = Content.get(ctx).select(today, hijri, st.mood, st.shuffle, seen)
-        val bitmap = Painter(ctx, size.x, size.y).paint(today, hijri, sel, photo)
+        val painter = Painter(ctx, size.x, size.y)
+        val bitmap = painter.paint(today, hijri, sel, photo)
 
         val home = WallpaperManager.FLAG_SYSTEM
         val lock = WallpaperManager.FLAG_LOCK
         // One call for each: with both flags at once some phones only change the home screen.
-        val screens = when (st.where) { "lock" -> listOf(lock); "home" -> listOf(home); else -> listOf(home, lock) }
-        for (screen in screens) check(wm.setBitmap(bitmap, null, true, screen) != 0) { "the phone refused the wallpaper" }
+        fun set(b: Bitmap, screen: Int) = check(wm.setBitmap(b, null, true, screen) != 0) { "the phone refused the wallpaper" }
+        // The home screen first: on some phones setting it changes the lock screen too.
+        when (st.where) {
+            "both", "home_only" -> set(bitmap, home)
+            "lock" -> painter.paint(today, hijri, sel, photo, text = false).let { set(it, home); it.recycle() }
+        }
+        if (st.where != "home_only") set(bitmap, lock)
         image(ctx).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
 

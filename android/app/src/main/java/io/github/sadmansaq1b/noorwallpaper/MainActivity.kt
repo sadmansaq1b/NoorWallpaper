@@ -71,7 +71,7 @@ class MainActivity : Activity() {
 
         page.addView(View(this).apply { setBackgroundColor(LINE) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply { topMargin = dp(18) })
         daily = setting("New wallpaper every day") { change { daily = !daily } }.also { page.addView(it.first) }.second
-        where = setting("Show on") { chooseWhere() }.also { page.addView(it.first) }.second
+        where = setting("Ayah and hadith on") { chooseWhere() }.also { page.addView(it.first) }.second
         hijri = setting("Hijri date") { chooseHijri() }.also { page.addView(it.first) }.second
 
         // a phone-width column, centred on tablets
@@ -114,7 +114,7 @@ class MainActivity : Activity() {
         status.text = message
         status.setTextColor(if (failed) RED else GOLD)
         daily.text = if (st.daily) "On" else if (st.lastRendered == null) "After your first pick" else "Off"
-        where.text = when (st.where) { "lock" -> "Lock screen"; "home" -> "Home screen"; else -> "Lock and home screen" }
+        where.text = when (st.where) { "both" -> "Lock and home screen"; "home_only" -> "Home screen only"; else -> "Lock screen" }
         hijri.text = when (st.hijriOffset) {
             0 -> "Umm al-Qura (Saudi)"
             else -> "${if (st.hijriOffset > 0) "+" else "−"}${kotlin.math.abs(st.hijriOffset)} day" + if (st.hijriOffset == -1) " (Bangladesh)" else ""
@@ -159,9 +159,10 @@ class MainActivity : Activity() {
     }
 
     private fun chooseWhere() {
-        val keys = listOf("both", "lock", "home")
-        choose("Show on", listOf("Lock and home screen", "Lock screen", "Home screen"),
-            keys.indexOf(Engine.load(this).where ?: "both")) { change(redraw = true) { where = keys[it] } }
+        val keys = listOf("lock", "both", "lock_only", "home_only")
+        choose("Ayah and hadith on", listOf("Lock screen, and the photo alone on the home screen", "Lock and home screen",
+            "Lock screen only (keep my home wallpaper)", "Home screen only (keep my lock wallpaper)"),
+            keys.indexOf(Engine.load(this).where)) { change(redraw = true) { where = keys[it] } }
     }
 
     private fun chooseHijri() {

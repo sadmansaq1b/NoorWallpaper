@@ -90,8 +90,8 @@ class SelfTest : Instrumentation() {
         val hijri = toHijri(day, -1)
         val p = Painter(targetContext, 1080, 2400)
         var n = 0
-        fun draw(name: String, s: Selection, photo: String) {
-            val b = p.paint(day, hijri, s, photo)
+        fun draw(name: String, s: Selection, photo: String, text: Boolean = true) {
+            val b = p.paint(day, hijri, s, photo, text)
             File(out, "$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             b.recycle()
             n++
@@ -102,6 +102,7 @@ class SelfTest : Instrumentation() {
             draw(mood, content.select(day, hijri, mood, 0, emptyList()), "$mood/${files[files.size / 2]}")
         }
         val general = photos("")
+        draw("home", content.select(day, hijri, null, 0, emptyList()), general[0], text = false)
         draw("none", content.select(day, hijri, null, 0, emptyList()), general[0])
         val long = Selection(content.ayat.maxBy { it.text.length + it.meaning.length }, content.hadith.maxBy { it.text.length },
             null, "general", "general", null)

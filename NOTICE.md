@@ -53,4 +53,5 @@ also credits the other photos the download script fetches.
 The installers also contain Python (PSF licence), Tcl/Tk, Pillow, hijridate, uharfbuzz with
 HarfBuzz, and freetype-py with FreeType. The licences of the Python packages are in the app folder,
 under `_internal`, in the folders ending in `.dist-info`. Built with PyInstaller, Inno Setup (Windows)
-and appimagetool (Linux).
+and appimagetool (Linux). The Android app contains the Kotlin standard library (Apache 2.0) and none of the
+above.

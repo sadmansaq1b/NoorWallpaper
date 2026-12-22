@@ -36,8 +36,14 @@ tap "Shuffle today's picks"
 until_state '"shuffle":1.*"last_rendered":"[^"]*\|1\||"last_rendered":"[^"]*\|1\|.*"shuffle":1' && [ "$first" != "$(state | grep -oE '"current":\[[^]]*\]')" ] && ok "shuffle gives other texts" || fail "shuffle: $(state)"
 sleep 3; tap "Copy text"; sleep 1; shot 3-copied
 adb shell input keyevent HOME; sleep 3; shot 4-home
-adb shell input keyevent SLEEP; sleep 2; adb shell input keyevent WAKEUP; sleep 3; shot 5-lock
+adb shell locksettings set-disabled false >/dev/null 2>&1
+adb shell settings put secure lock_screen_lock_after_timeout 0
+adb shell input keyevent SLEEP; sleep 8; adb shell input keyevent WAKEUP; sleep 3; shot 5-lock
 adb shell wm dismiss-keyguard; sleep 1
+adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 2
+tap "Lock screen" && sleep 1 && shot 6-choice && tap "Lock and home screen"
+until_state '"where":"both".*"last_rendered":"[^"]*both"|"last_rendered":"[^"]*both".*"where":"both"' && ok "the text can go on both screens" || fail "where: $(state)"
+sleep 3; adb shell input keyevent HOME; sleep 3; shot 7-both
 
 adb shell dumpsys jobscheduler | grep -q "$app/.DailyJob" && ok "the daily check is scheduled" || fail "no daily job"
 adb shell dumpsys alarm | grep -q "$app/.Wake" && ok "the midnight alarm is set" || fail "no alarm"
@@ -49,10 +55,10 @@ tomorrow=$(adb shell date -d "@$(($(adb shell date +%s | tr -d '\r') + 86400))" 
 adb shell date "$(date -d "$tomorrow 09:00" +%m%d%H%M%Y.%S)" >/dev/null
 adb shell am broadcast -a android.intent.action.TIME_SET -n $app/.Wake >/dev/null
 until_state "\"last_rendered\":\"$tomorrow\\|-\\|0" && ok "a new day brings a new wallpaper" || fail "new day $tomorrow: $(state)"
-adb shell input keyevent HOME; sleep 3; shot 6-next-day
+adb shell input keyevent HOME; sleep 3; shot 8-next-day
 
 adb install -r "$apks/app-release.apk" >/dev/null && adb shell am start -W -n $app/.MainActivity | grep -q "Status: ok" && ok "the release build opens" || fail "release build"
-sleep 3; shot 7-release
+sleep 3; shot 9-release
 adb logcat -d -s Noor:V AndroidRuntime:E | tail -40
 adb logcat -d | grep -A12 "FATAL EXCEPTION" | grep -q "$app" && fail "it crashed"
 exit $bad

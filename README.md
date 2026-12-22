@@ -1,7 +1,7 @@
 # Noor Wallpaper
 
 Every day, a new wallpaper with one ayah (Arabic and English) and one hadith.
-The picks follow the Hijri date and your mood. For Windows, macOS and Linux.
+The picks follow the Hijri date and your mood. For Windows, macOS, Linux and Android.
 
 [![Set Mood: one click and the wallpaper changes](docs/set-mood.webp)](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest/download/NoorWallpaper-promo.mp4)
 
@@ -30,8 +30,9 @@ Python, and all come with 75 photos.
 | Mac with an Intel chip | `NoorWallpaper-<version>-intel.dmg` |
 | Ubuntu, Debian, Mint | `noor-wallpaper_<version>_amd64.deb` |
 | Other Linux | `NoorWallpaper-<version>-x86_64.AppImage` |
+| Android 8 and newer | `NoorWallpaper-<version>-android.apk` |
 
-The Mac and Linux versions are new and have only been tested on GitHub's build machines. If something
+The Mac, Linux and Android versions are new and have only been tested on GitHub's build machines. If something
 looks wrong on yours, please [open an issue](https://github.com/sadmansaq1b/NoorWallpaper/issues).
 
 **Windows.** Open the file and click through. No admin rights needed. The installer isn't signed, so
@@ -46,10 +47,18 @@ down and choose **Open Anyway**.
 AppImage executable and open it (some systems need `libfuse2` for AppImages). It knows GNOME, KDE Plasma,
 XFCE, Cinnamon, MATE, LXQt, LXDE and sway, and uses `feh` elsewhere.
 
+**Android.** Open the file on your phone and allow your browser to install apps when it asks. Pick a mood
+to set your first wallpaper. From then on a new one comes every day, soon after midnight or when you next
+use the phone. The ayah and hadith go on the lock screen, with the photo alone behind your icons. You can
+change that, and the Hijri date, at the bottom of the app. The app has no internet permission. If
+wallpapers stop changing, turn off battery saving for Noor Wallpaper in the phone's settings: some brands
+stop apps in the background. Your own photos aren't supported on Android yet.
+
 On Mac and Linux, open the app once: from then on it starts by itself when you log in.
 
 - **Update:** install the newer version over the old one, then on Mac and Linux open it once. Your
   settings, history and own photos are kept.
+- **Update on Android:** open the newer file. Uninstalling the app removes its data.
 - **Uninstall on Windows:** Windows Settings, Apps, Noor Wallpaper.
 - **Uninstall on Mac:** run the two lines below, then move the app to the Trash.
   ```
@@ -136,7 +145,8 @@ python engine.py -once                         # render and set today's wallpape
 Rendered wallpapers (the last 3 are kept) and `engine.log` are in the Noor Wallpaper folder listed above.
 `state.json` (current mood, shuffle and what was shown before) is in the repo folder.
 
-To build an installer yourself, see the top of [tools/build_app.py](tools/build_app.py).
+To build an installer yourself, see the top of [tools/build_app.py](tools/build_app.py). For the Android app
+see [tools/build_android_assets.py](tools/build_android_assets.py).
 
 ## Contributing
 Pull requests are welcome, especially corrections to hadith references and English meanings.

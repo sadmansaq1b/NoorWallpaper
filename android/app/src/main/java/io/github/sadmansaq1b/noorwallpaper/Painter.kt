@@ -52,16 +52,20 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     private val bottom = h * BOTTOM
     private val column = min(w * .84f, h * .62f)  // the second one is for tablets and open foldables
 
-    fun paint(day: LocalDate, hijri: Hijri, sel: Selection, photo: String): Bitmap {
+    /** Without text it is the same photo, unshaded, for behind the icons of the home screen. */
+    fun paint(day: LocalDate, hijri: Hijri, sel: Selection, photo: String, text: Boolean = true): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        drawPhoto(c, out, photo, finishes[sel.mood] ?: plain)
-        drawText(c, day, hijri, sel)
+        drawPhoto(c, photo, finishes[sel.mood] ?: plain)
+        if (text) {
+            shade(c, out)
+            drawText(c, day, hijri, sel)
+        }
         return out
     }
 
     // ── photo ──
-    private fun drawPhoto(c: Canvas, out: Bitmap, photo: String, f: Finish) {
+    private fun drawPhoto(c: Canvas, photo: String, f: Finish) {
         val src = ctx.assets.open("backgrounds/$photo").use { BitmapFactory.decodeStream(it) }
         val s = max(w / src.width.toFloat(), h / src.height.toFloat())
         val box = RectF((w - src.width * s) / 2, (h - src.height * s) / 2, (w + src.width * s) / 2, (h + src.height * s) / 2)
@@ -85,23 +89,29 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
             paint.alpha = (f.glow * 255).toInt()
             c.drawBitmap(small, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), paint)
         }
+    }
 
-        // One even shade behind the text, fading out above it. Bright photos get as much as they
-        // need, dark ones still get COLUMN_MIN_SHADE.
+    /**
+     * One even shade behind the text, fading out above it and a little below. Bright photos get as
+     * much as they need, dark ones still get COLUMN_MIN_SHADE.
+     */
+    private fun shade(c: Canvas, out: Bitmap) {
         val check = Bitmap.createScaledBitmap(out, 40, 80, true)
         val seen = IntArray(40 * 80)
         check.getPixels(seen, 0, 40, 0, 0, 40, 80)
         val levels = seen.copyOfRange((80 * TOP).toInt() * 40, (80 * BOTTOM).toInt() * 40).map { luma(it) }.sorted()
         val bright = levels[(levels.size * .9).toInt()]
         val alpha = max(COLUMN_MIN_SHADE, 255 * (1 - COLUMN_MAX / max(bright, 1f)))
-        val stops = FloatArray(17) { it / 16f }
-        val shades = IntArray(17) {
-            val t = stops[it]
-            Color.argb((alpha * t * t * (3 - 2 * t)).toInt(), 0, 0, 0)
+        fun ease(t: Float) = t.coerceIn(0f, 1f).let { x -> x * x * (3 - 2 * x) }
+        val stops = FloatArray(41) { it / 40f }
+        val shades = IntArray(41) {
+            val above = ease((stops[it] + .08f) / (TOP + .10f))
+            val below = 1 - .4f * ease((stops[it] - BOTTOM) / (1 - BOTTOM))
+            Color.argb((alpha * above * below).toInt(), 0, 0, 0)
         }
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
             isDither = true
-            shader = LinearGradient(0f, h * .04f, 0f, top, shades, stops, Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 0f, 0f, h.toFloat(), shades, stops, Shader.TileMode.CLAMP)
         })
     }
 
@@ -165,12 +175,12 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     private inner class Layout(day: LocalDate, hijri: Hijri, sel: Selection, scale: Float) {
         val u = min(w / 1080f, h / 2000f) * scale
         val gap = 30 * u
-        val label = Style("Inter-SemiBold.ttf", 26 * u, gold, 1.8f, .15f)
-        val date = Style("Inter-Regular.ttf", 23 * u, muted, 1.6f, .10f)
+        val label = Style("Inter-SemiBold.ttf", 28 * u, gold, 1.8f, .15f)
+        val date = Style("Inter-Regular.ttf", 26 * u, muted, 1.6f, .10f)
         val arabic = Style("AmiriQuran.ttf", 64 * u, white, 2.05f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
         val meaning = Style("CormorantGaramond-MediumItalic.ttf", 46 * u, soft, 1.24f)
         val hadith = Style("CormorantGaramond-Medium.ttf", 42 * u, white, 1.28f)
-        val ref = Style("Inter-Regular.ttf", 21 * u, muted, 1.5f, .10f)
+        val ref = Style("Inter-Regular.ttf", 25 * u, muted, 1.5f, .06f)
         val sign = Style("Amiri-Regular.ttf", 42 * u, gold, 1f)
 
         val head = "${DAY.format(day)}  ·  ${hijri.day} ${HIJRI_MONTHS[hijri.month - 1]} ${hijri.year}".uppercase(Locale.ENGLISH)
@@ -184,7 +194,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         val hadithRef = wrap(marks(sel.hadith.ref).uppercase(Locale.ENGLISH), ref)
         val hadithHead = "HADITH" + if (sel.mood != null && sel.hadithReason == sel.mood) "  ·  ${sel.mood.uppercase(Locale.ENGLISH)}" else ""
 
-        val total = label.height + under.size * date.height + gap * 1.1f + ayah.size * arabic.height + gap * .4f +
+        val total = label.height + under.size * date.height + gap * 1.4f + ayah.size * arabic.height + gap * 1.1f +
             english.size * meaning.height + gap * .4f + ayahRef.size * ref.height + gap * 1.2f + 14 * u + gap +
             label.height + words.size * hadith.height + gap * .4f + hadithRef.size * ref.height
 
@@ -233,9 +243,9 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
 
         lines(listOf(l.head), l.label)
         lines(l.under, l.date)
-        y += l.gap * 1.1f
+        y += l.gap * 1.4f
         lines(l.ayah, l.arabic)
-        y += l.gap * .4f
+        y += l.gap * 1.1f
         lines(l.english, l.meaning)
         y += l.gap * .4f
         lines(l.ayahRef, l.ref)
@@ -269,8 +279,8 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     companion object {
         const val TOP = .30f
         const val BOTTOM = .89f
-        private const val COLUMN_MAX = 44f
-        private const val COLUMN_MIN_SHADE = 125f
+        private const val COLUMN_MAX = 62f  // the shade covers most of a phone, so it is lighter than on a computer
+        private const val COLUMN_MIN_SHADE = 100f
         private const val SALAH = "ﷺ"
         private val SCALES = floatArrayOf(1f, .92f, .85f, .78f, .72f, .66f, .6f)
         private val SMOOTH = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
