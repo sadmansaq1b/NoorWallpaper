@@ -68,7 +68,7 @@ object Widget {
         }
     }
 
-    /** The widget, made smaller if it wouldn't fit in this many dp. */
+    /** The widget, made smaller if it wouldn't fit in this many dp, and with fewer lines if that isn't enough. */
     fun views(ctx: Context, w: Int, h: Int): RemoteViews {
         val look = Look(ctx)
         val today = LocalDate.now()
@@ -78,16 +78,18 @@ object Widget {
         val sky = now?.let { Weather.sky(it.code, it.day) }
         val temp = now?.let { "${(if (look.fahrenheit) it.celsius * 9 / 5 + 32 else it.celsius).roundToInt()}°" }.orEmpty()
         val skyText = if (sky != null) "${sky.first}  ·  ${look.city?.name}" else if (look.now == null) "Getting the weather…" else "No recent weather"
-        val dates = look.date || look.hijri
 
         val pen = Paint()
         fun wide(s: String, size: Float) = pen.apply { textSize = size }.measureText(s)
-        val width = maxOf(
-            if (look.time) wide("00:00", TIME) else 0f,
-            (if (look.date) wide(DATE.format(today), SMALL) else 0f) + (if (look.hijri) wide(hijriText, SMALL) else 0f),
-            if (look.showsWeather) 36 + wide(temp, TEMP) + wide(skyText, SMALL) else 0f)
-        val height = (if (look.time) TIME * 1.18f else 0f) + (if (dates) SMALL * 1.35f else 0f) + (if (look.showsWeather) TEMP * 1.35f else 0f)
-        val k = minOf(when (look.size) { "s" -> .8f; "l" -> 1.3f; else -> 1f }, (w - 30) / width, (h - 24) / height).coerceAtLeast(.4f)
+        // width and height of each line, the most important first
+        val lines = linkedMapOf<Int, Pair<Float, Float>>()
+        if (look.time) lines[R.id.time] = wide("00:00", TIME) to TIME * 1.18f
+        if (look.date || look.hijri) lines[R.id.dates] = (if (look.date) wide(DATE.format(today), SMALL) else 0f) +
+            (if (look.hijri) wide(hijriText, SMALL) else 0f) to SMALL * 1.4f + 2
+        if (look.showsWeather) lines[R.id.weather] = 36 + wide(temp, TEMP) + wide(skyText, SMALL) to 28f
+        fun room() = minOf((w - 30) / lines.values.maxOf { it.first }, (h - 20) / lines.values.map { it.second }.sum())
+        while (lines.size > 1 && room() < .62f) lines.remove(lines.keys.last())
+        val k = minOf(when (look.size) { "s" -> .8f; "l" -> 1.3f; else -> 1f }, room()).coerceAtLeast(.3f)
 
         val strong = Color.parseColor(when (look.colour) { "gold" -> "#E3C27C"; "white" -> "#FFFFFF"; else -> "#F4F0E6" })
         val quiet = Color.argb(225, Color.red(strong), Color.green(strong), Color.blue(strong))
@@ -99,11 +101,9 @@ object Widget {
             }
             setInt(android.R.id.background, "setBackgroundResource",
                 when (look.back) { "clear" -> R.drawable.widget_clear; "solid" -> R.drawable.widget_solid; else -> R.drawable.widget_glass })
-            show(R.id.time, look.time)
-            show(R.id.dates, dates)
+            for (id in listOf(R.id.time, R.id.dates, R.id.weather)) show(id, id in lines)
             show(R.id.date, look.date)
             show(R.id.hijri, look.hijri)
-            show(R.id.weather, look.showsWeather)
             show(R.id.icon, sky != null)
             show(R.id.temp, sky != null)
             style(R.id.time, TIME, strong)

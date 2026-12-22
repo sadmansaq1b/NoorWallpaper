@@ -14,7 +14,7 @@ until_state() { for _ in $(seq 40); do state | grep -qE "$1" && return 0; sleep 
 tap() { try_tap "$1" || { fail "no \"$1\" on the screen"; return 1; }; }
 try_tap() {
   adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-  local b; b=$(adb exec-out cat /data/local/tmp/ui.xml | tr '>' '\n' | grep -iE "(text|content-desc)=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' ')
+  local b; b=$(adb exec-out cat /data/local/tmp/ui.xml | tr '>' '\n' | grep -iE "(text|content-desc)=\"($1)\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' ')
   [ -z "$b" ] && return 1
   set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
@@ -74,8 +74,10 @@ tap "Weather"; sleep 2; adb shell input text Dhaka; sleep 1; shot 16-city
 tap "Search"; sleep 6; shot 17-cities
 tap "Dhaka, .*Bangladesh"; sleep 6
 look | grep -q 'name="now"' && ok "weather for a chosen city" || fail "weather: $(look)"
+adb shell input swipe 500 1800 500 500 300; sleep 2; shot 17-widget-options
 tap "Gold"; tap "Clear"; sleep 1; look | grep -q '"colour">gold' && ok "its look can be changed" || fail "look: $(look)"
-sleep 4; shot 18-widget-styled
+adb shell input swipe 500 600 500 1900 200; sleep 4; shot 18-widget-styled
+adb shell input swipe 500 1800 500 500 300; sleep 2
 tap "Glass"; tap "Cream"; sleep 1
 adb shell input swipe 500 700 500 1900 200; sleep 1
 tap "Add to home screen"; sleep 3; shot 19-pin
