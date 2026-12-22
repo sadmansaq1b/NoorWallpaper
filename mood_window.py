@@ -38,6 +38,7 @@ LABELS = {
 FONTS = [ROOT / "fonts" / f for f in ("CormorantGaramond-Medium.ttf", "Inter-Regular.ttf", "Inter-SemiBold.ttf")]
 WIDTH, HEIGHT, SIDE_W, PAD = 960, 616, 176, 32
 INNER = WIDTH - SIDE_W - 2 * PAD  # 720
+SITE = "https://sif8.com"
 REPO = "https://github.com/sadmansaq1b/noor-al-qalb"
 
 
@@ -435,7 +436,10 @@ class App:
                         (INNER - 30) / 4, 38, size=13, fg=MUTED).pack(side="left", padx=(0 if i == 0 else self.px(10), 0))
         foot = tk.Frame(page, bg=NIGHT)
         foot.pack(fill="x", pady=(self.px(12), 0))
-        self.label(foot, "Free and open source. No ads, no accounts, no tracking.", 12, MUTED).pack(side="left")
+        by = self.label(foot, "An open-source project by SiF8 Labs. © 2026 Sadman Saqib Sifat. Free, no ads, no tracking.", 12,
+                        MUTED, cursor="hand2")
+        by.bind("<Button-1>", lambda e: webbrowser.open(SITE))
+        by.pack(side="left")
         if engine.FROZEN:
             self.button(foot, "Uninstall Noor", self.ask_uninstall, 120, 28, size=12, fill=NIGHT, fg=MUTED).pack(side="right")
 

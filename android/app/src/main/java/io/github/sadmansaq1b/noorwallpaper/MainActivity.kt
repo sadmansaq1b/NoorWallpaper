@@ -433,12 +433,14 @@ class MainActivity : Ui() {
         page.gap(22)
         page.addView(section("About"))
         page.addView(card(
+            choice("Made by", { "SiF8 Labs" }) { web("https://sif8.com") },
             choice("Source code", { "GitHub" }) { web("https://github.com/sadmansaq1b/noor-al-qalb") },
             choice("Qur'an translations", { "QuranEnc.com" }) { web("https://quranenc.com") },
             choice("Hadith", { "HadeethEnc.com" }) { web("https://hadeethenc.com") },
             choice("Weather", { "Open-Meteo.com" }) { web(Weather.SITE) },
         ))
-        page.addView(text("Free and open source. No ads, no accounts, no tracking.", 12f, MUTED).apply { gravity = Gravity.CENTER }, wide(16))
+        page.addView(text("Free and open source. No ads, no accounts, no tracking.\nAn open-source project by SiF8 Labs.\n© 2026 Sadman Saqib Sifat. GPL-3.0.", 12f, MUTED)
+            .apply { gravity = Gravity.CENTER }, wide(16))
     }
 
     private fun chooseWhere() {

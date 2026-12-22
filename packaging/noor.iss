@@ -1,4 +1,4 @@
-; Inno Setup recipe for the Windows installer. Run it through tools/build_app.py, which passes
+﻿; Inno Setup recipe for the Windows installer. Run it through tools/build_app.py, which passes
 ; AppVersion, Source and Out. Installs for the current user only, so no admin rights are needed.
 #ifndef AppName
   #define AppName "Noor al-Qalb"
@@ -14,6 +14,8 @@
 AppId={{{#AppGuid}}
 AppName={#AppName}
 AppVersion={#AppVersion}
+AppPublisher=SiF8 Labs
+AppCopyright=© 2026 Sadman Saqib Sifat
 AppPublisherURL=https://github.com/sadmansaq1b/noor-al-qalb
 AppSupportURL=https://github.com/sadmansaq1b/noor-al-qalb/issues
 DefaultDirName={localappdata}\Programs\{#AppName}

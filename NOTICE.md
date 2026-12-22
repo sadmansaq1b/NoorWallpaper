@@ -1,9 +1,27 @@
+# Noor al-Qalb
+
+An open-source project by SiF8 Labs.
+
+Copyright © 2026 Sadman Saqib Sifat.
+
+Licensed under the GNU General Public License v3.0.
+
+Official website: [sif8.com](https://sif8.com)
+
 # Licences and sources
 
 Noor al-Qalb is made of four kinds of material, each under its own licence.
 
-## 1. Source code: MIT
-All `.py`, `.pyw` and `.bat` files. See [LICENSE](LICENSE).
+## 1. Source code: GPL-3.0
+All the code: Python, Kotlin, and the build and install scripts. It is free software: you can use, change and
+share it under the terms of the GNU General Public License, version 3, in [LICENSE](LICENSE). If you share a
+changed version, share its source code under the same licence and keep the copyright notice above. It comes
+without any warranty.
+
+Versions 1.0.0 and 1.1.0 were released under the MIT licence, and stay so.
+
+**Name and logo.** The names Noor al-Qalb and SiF8 Labs and the Noor logo identify this project. The licences
+here give no permission to use them for a changed version: please give yours its own name and logo.
 
 ## 2. Quran text and content: CC BY-SA 4.0
 - **`quran.json`**: the Uthmani Arabic text of the Qur'an, from

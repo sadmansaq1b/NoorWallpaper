@@ -180,7 +180,15 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report s
 privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Licence
-Code: [MIT](LICENSE). Quran text and content: CC BY-SA 4.0, from
+An open-source project by SiF8 Labs.
+
+Copyright © 2026 Sadman Saqib Sifat.
+
+Licensed under the GNU General Public License v3.0.
+
+Official website: [sif8.com](https://sif8.com)
+
+Code: [GPL-3.0](LICENSE). The name and logo are not part of that licence. Quran text and content: CC BY-SA 4.0, from
 [risan/quran-json](https://github.com/risan/quran-json) (Arabic text via quranenc.com).
 Large library: unmodified texts from
 [QuranEnc.com](https://quranenc.com) (Rowwad Translation Center, Saheeh International) and

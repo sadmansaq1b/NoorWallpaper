@@ -64,7 +64,7 @@ def main():
     if out.exists():
         shutil.rmtree(out)
     (out / "fonts").mkdir(parents=True)
-    for f in ("content.json", "library.json"):
+    for f in ("content.json", "library.json", "LICENSE", "NOTICE.md"):
         shutil.copyfile(ROOT / f, out / f)
     for f in (ROOT / "fonts").iterdir():  # with their licences
         shutil.copyfile(f, out / "fonts" / f.name)

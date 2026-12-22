@@ -33,6 +33,8 @@ if sys.platform == "win32":
     info = VSVersionInfo(
         ffi=FixedFileInfo(filevers=nums, prodvers=nums),
         kids=[StringFileInfo([StringTable("040904B0", [
+            StringStruct("CompanyName", "SiF8 Labs"),
+            StringStruct("LegalCopyright", "© 2026 Sadman Saqib Sifat. GPL-3.0."),
             StringStruct("ProductName", "Noor al-Qalb"), StringStruct("FileDescription", "Noor al-Qalb"),
             StringStruct("FileVersion", version), StringStruct("ProductVersion", version),
             StringStruct("OriginalFilename", "NoorWallpaper.exe")])]),
@@ -48,4 +50,5 @@ app = COLLECT(exe, a.binaries, a.datas, name="NoorWallpaper", upx=False)
 if sys.platform == "darwin":
     BUNDLE(app, name="Noor al-Qalb.app", icon=icon, bundle_identifier="io.github.sadmansaq1b.noorwallpaper",
            version=version, info_plist={"NSHighResolutionCapable": True,
+                                        "NSHumanReadableCopyright": "© 2026 Sadman Saqib Sifat. GPL-3.0.",
                                         "LSApplicationCategoryType": "public.app-category.lifestyle"})

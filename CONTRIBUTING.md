@@ -90,6 +90,9 @@ repo. `Picks.kt` follows `select()` in `wallpaper_core.py`: change both together
 them over 2,000 cases.
 
 ## Pull requests
+What you contribute is shared under the same licence as the part you change: GPL-3.0 for code, see
+[NOTICE.md](NOTICE.md) for the rest.
+
 Keep each PR to one change. Include a preview image if you touch the layout, and run
 `python tools/check_content.py` before pushing.
 

@@ -81,6 +81,8 @@ def linux(app: Path, out: Path, work: Path, version: str, _):
     (deb / "DEBIAN/prerm").write_text(  # not when it is only being updated
         '#!/bin/sh\n[ "$1" = remove ] && pkill -f "^/opt/noor-al-qalb/NoorWallpaper -run"\nexit 0\n')
     (deb / "DEBIAN/prerm").chmod(0o755)
+    (deb / "usr/share/doc/noor-al-qalb").mkdir(parents=True)
+    shutil.copyfile(ROOT / "NOTICE.md", deb / "usr/share/doc/noor-al-qalb/copyright")
     run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", deb, out / f"noor-al-qalb_{version}_amd64.deb")
 
     tool = os.environ.get("APPIMAGETOOL")
