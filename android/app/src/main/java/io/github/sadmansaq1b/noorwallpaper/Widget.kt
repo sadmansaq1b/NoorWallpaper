@@ -1,0 +1,132 @@
+package io.github.sadmansaq1b.noorwallpaper
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Paint
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+/** What the widget shows and how it looks. */
+class Look(ctx: Context) {
+    private val p = ctx.getSharedPreferences("widget", Context.MODE_PRIVATE)
+    private fun put(key: String, v: Any) = p.edit().apply { if (v is Boolean) putBoolean(key, v) else putString(key, v.toString()) }.apply()
+
+    var time get() = p.getBoolean("time", true); set(v) = put("time", v)
+    var date get() = p.getBoolean("date", true); set(v) = put("date", v)
+    var hijri get() = p.getBoolean("hijri", true); set(v) = put("hijri", v)
+    var weather get() = p.getBoolean("weather", false); set(v) = put("weather", v)
+    var fahrenheit get() = p.getBoolean("fahrenheit", false); set(v) = put("fahrenheit", v)
+    /** clear, glass or solid */
+    var back: String get() = p.getString("back", null) ?: "glass"; set(v) = put("back", v)
+    /** cream, gold or white */
+    var colour: String get() = p.getString("colour", null) ?: "cream"; set(v) = put("colour", v)
+    /** s, m or l */
+    var size: String get() = p.getString("size", null) ?: "m"; set(v) = put("size", v)
+
+    var city: Weather.City?
+        get() = p.getString("city", null)?.split('\n')?.let { Weather.City(it[0], it[1], it[2].toDouble(), it[3].toDouble()) }
+        set(v) = p.edit().apply { if (v == null) remove("city") else putString("city", "${v.name}\n${v.place}\n${v.lat}\n${v.lon}") }.remove("now").apply()
+    var now: Weather.Now?
+        get() = p.getString("now", null)?.split(' ')?.let { Weather.Now(it[0].toDouble(), it[1].toInt(), it[2] == "1", it[3].toLong()) }
+        set(v) = p.edit().apply { if (v == null) remove("now") else putString("now", "${v.celsius} ${v.code} ${if (v.day) 1 else 0} ${v.at}") }.apply()
+
+    val showsWeather get() = weather && city != null
+    override fun toString() = p.all.toSortedMap().toString()
+}
+
+object Widget {
+    private const val TIME = 60f
+    private const val SMALL = 14f
+    private const val TEMP = 17f
+    private val DATE = DateTimeFormatter.ofPattern("EEE d MMM")
+
+    private fun ids(ctx: Context) = AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, ClockWidget::class.java)) ?: IntArray(0)
+    fun active(ctx: Context) = ids(ctx).isNotEmpty()
+
+    fun update(ctx: Context) {
+        val all = AppWidgetManager.getInstance(ctx)
+        val upright = ctx.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        for (id in ids(ctx)) {
+            val o = all.getAppWidgetOptions(id)
+            val w = o.getInt(if (upright) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+            val h = o.getInt(if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+            all.updateAppWidget(id, views(ctx, if (w > 0) w else 250, if (h > 0) h else 110).apply {
+                setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(ctx, 0,
+                    Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            })
+        }
+    }
+
+    /** The widget, made smaller if it wouldn't fit in this many dp. */
+    fun views(ctx: Context, w: Int, h: Int): RemoteViews {
+        val look = Look(ctx)
+        val today = LocalDate.now()
+        val hijri = toHijri(today, Engine.load(ctx).hijriOffset).let { "${it.day} ${HIJRI_MONTHS[it.month - 1]} ${it.year}" }
+        val hijriText = if (look.date) "  ·  $hijri" else hijri
+        val now = look.now?.takeIf { it.fresh }
+        val sky = now?.let { Weather.sky(it.code, it.day) }
+        val temp = now?.let { "${(if (look.fahrenheit) it.celsius * 9 / 5 + 32 else it.celsius).roundToInt()}°" }.orEmpty()
+        val skyText = if (sky != null) "${sky.first}  ·  ${look.city?.name}" else if (look.now == null) "Getting the weather…" else "No recent weather"
+        val dates = look.date || look.hijri
+
+        val pen = Paint()
+        fun wide(s: String, size: Float) = pen.apply { textSize = size }.measureText(s)
+        val width = maxOf(
+            if (look.time) wide("00:00", TIME) else 0f,
+            (if (look.date) wide(DATE.format(today), SMALL) else 0f) + (if (look.hijri) wide(hijriText, SMALL) else 0f),
+            if (look.showsWeather) 36 + wide(temp, TEMP) + wide(skyText, SMALL) else 0f)
+        val height = (if (look.time) TIME * 1.18f else 0f) + (if (dates) SMALL * 1.35f else 0f) + (if (look.showsWeather) TEMP * 1.35f else 0f)
+        val k = minOf(when (look.size) { "s" -> .8f; "l" -> 1.3f; else -> 1f }, (w - 30) / width, (h - 24) / height).coerceAtLeast(.4f)
+
+        val strong = Color.parseColor(when (look.colour) { "gold" -> "#E3C27C"; "white" -> "#FFFFFF"; else -> "#F4F0E6" })
+        val quiet = Color.argb(225, Color.red(strong), Color.green(strong), Color.blue(strong))
+        return RemoteViews(ctx.packageName, R.layout.widget).apply {
+            fun show(id: Int, on: Boolean) = setViewVisibility(id, if (on) View.VISIBLE else View.GONE)
+            fun style(id: Int, size: Float, colour: Int) {
+                setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size * k)
+                setTextColor(id, colour)
+            }
+            setInt(android.R.id.background, "setBackgroundResource",
+                when (look.back) { "clear" -> R.drawable.widget_clear; "solid" -> R.drawable.widget_solid; else -> R.drawable.widget_glass })
+            show(R.id.time, look.time)
+            show(R.id.dates, dates)
+            show(R.id.date, look.date)
+            show(R.id.hijri, look.hijri)
+            show(R.id.weather, look.showsWeather)
+            show(R.id.icon, sky != null)
+            show(R.id.temp, sky != null)
+            style(R.id.time, TIME, strong)
+            style(R.id.date, SMALL, quiet)
+            style(R.id.hijri, SMALL, quiet)
+            style(R.id.temp, TEMP, strong)
+            style(R.id.sky, SMALL, quiet)
+            setTextViewText(R.id.hijri, hijriText)
+            setTextViewText(R.id.temp, temp)
+            setTextViewText(R.id.sky, skyText)
+            if (sky != null) setImageViewResource(R.id.icon, sky.second)
+            setInt(R.id.icon, "setColorFilter", strong)
+        }
+    }
+}
+
+class ClockWidget : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, all: AppWidgetManager, ids: IntArray) {
+        Widget.update(ctx)
+        Daily.schedule(ctx)
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, all: AppWidgetManager, id: Int, options: Bundle) = Widget.update(ctx)
+
+    override fun onDisabled(ctx: Context) = Daily.schedule(ctx)
+}

@@ -23,21 +23,26 @@ import kotlin.concurrent.thread
 object Daily {
     private const val NOW = 1
     private const val CHECK = 2
+    const val WEATHER = 3
 
     fun schedule(ctx: Context) {
-        val jobs = ctx.getSystemService(JobScheduler::class.java)
+        val widget = Widget.active(ctx)
+        val on = widget || Engine.load(ctx).daily
+        every(ctx, CHECK, 3, on)
+        every(ctx, WEATHER, 1, widget && Look(ctx).showsWeather)
         val alarms = ctx.getSystemService(AlarmManager::class.java)
         val wake = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, Wake::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        if (!Engine.load(ctx).daily) {
-            jobs.cancelAll()
-            alarms.cancel(wake)
-            return
-        }
+        if (!on) return alarms.cancel(wake)
         val midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault())
         alarms.setWindow(AlarmManager.RTC, midnight.plusSeconds(20).toInstant().toEpochMilli(), 10 * 60 * 1000L, wake)
-        if (jobs.getPendingJob(CHECK) == null) {
-            jobs.schedule(job(ctx, CHECK).setPeriodic(3 * 60 * 60 * 1000L).setPersisted(true).build())
+    }
+
+    private fun every(ctx: Context, id: Int, hours: Int, on: Boolean) {
+        val jobs = ctx.getSystemService(JobScheduler::class.java)
+        if (!on) jobs.cancel(id)
+        else if (jobs.getPendingJob(id) == null) {
+            jobs.schedule(job(ctx, id).setPeriodic(hours * 60 * 60 * 1000L).setPersisted(true).build())
         }
     }
 
@@ -51,9 +56,9 @@ object Daily {
 /** After midnight, a restart, an update, or a change of the clock. */
 class Wake : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (!Engine.load(ctx).daily) return
         Daily.schedule(ctx)
-        Daily.checkNow(ctx)
+        Widget.update(ctx)
+        if (Engine.load(ctx).daily) Daily.checkNow(ctx)
     }
 }
 
@@ -61,10 +66,12 @@ class DailyJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
             try {
-                if (Engine.load(this).daily) Engine.apply(this)
+                if (params.jobId == Daily.WEATHER) Weather.refresh(this)
+                else if (Engine.load(this).daily) Engine.apply(this)
+                Widget.update(this)
                 Daily.schedule(this)
             } catch (e: Throwable) {
-                Log.e(Engine.TAG, "daily wallpaper failed", e)
+                Log.e(Engine.TAG, "the daily check failed", e)
             }
             jobFinished(params, false)
         }

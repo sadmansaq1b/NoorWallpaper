@@ -50,9 +50,13 @@ XFCE, Cinnamon, MATE, LXQt, LXDE and sway, and uses `feh` elsewhere.
 **Android.** Open the file on your phone and allow your browser to install apps when it asks. Pick a mood
 to set your first wallpaper. From then on a new one comes every day, soon after midnight or when you next
 use the phone. The ayah and hadith go on the lock screen, with the photo alone behind your icons. You can
-change that, and the Hijri date, at the bottom of the app. The app has no internet permission. If
+change that, and the Hijri date, at the bottom of the app. Your own
+photos go in under Photos: the app keeps a copy, and can use only yours, only its own, or both. Under Widget
+is a home screen widget with the time, the date, the Hijri date and the weather, each of which you can turn
+on or off. Weather is off until you choose a city: then the app asks [Open-Meteo.com](https://open-meteo.com)
+for that city's weather about once an hour, which is the only thing it uses the internet for. If
 wallpapers stop changing, turn off battery saving for Noor Wallpaper in the phone's settings: some brands
-stop apps in the background. Your own photos aren't supported on Android yet.
+stop apps in the background.
 
 On Pixels and some other phones, a very large two-line clock covers the ayah when there are no notifications.
 Turn it off in the phone's lock screen settings (on a Pixel: Settings, Display, Lock screen, "Dynamic clock";

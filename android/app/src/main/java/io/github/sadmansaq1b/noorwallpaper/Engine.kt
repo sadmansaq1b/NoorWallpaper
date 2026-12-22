@@ -32,6 +32,11 @@ object Engine {
         var where: String
             get() = place ?: "lock"
             set(v) { place = v }
+        /** Which photos to use: "both", "mine" or "noor". */
+        private var source by text("photos")
+        var photos: String
+            get() = source ?: "both"
+            set(v) { source = v }
         /** Off until the first wallpaper is set, so opening the app changes nothing. */
         var daily by flag("daily")
 
@@ -53,7 +58,6 @@ object Engine {
     fun image(ctx: Context) = File(ctx.filesDir, "wallpaper.png")
 
     /** The saved state. On a new day the mood, shuffle and photo start afresh. */
-    @Synchronized
     fun load(ctx: Context, today: LocalDate = LocalDate.now()): State {
         val st = State(try { JSONObject(file(ctx).readText()) } catch (e: Exception) { JSONObject() })
         if (st.date != today.toString()) {
@@ -77,12 +81,22 @@ object Engine {
 
     private fun strings(a: JSONArray) = List(a.length()) { a.getString(it) }
 
-    private fun choosePhoto(ctx: Context, st: State, today: LocalDate): String {
+    private fun turn(st: State) = "${st.date}|${st.mood ?: "-"}|${st.photo}"
+
+    /** Use this photo until the day, the mood or the photo is changed. */
+    fun usePhoto(st: State, name: String) {
+        st.bg = name
+        st.bgFor = turn(st)
+    }
+
+    internal fun choosePhoto(ctx: Context, st: State): String {
         fun inFolder(dir: String) = ctx.assets.list(if (dir.isEmpty()) "backgrounds" else "backgrounds/$dir")!!
             .filter { it.endsWith(".jpg") }.sorted().map { if (dir.isEmpty()) it else "$dir/$it" }
-        val files = st.mood?.let(::inFolder)?.ifEmpty { null } ?: inFolder("")
-        val want = "$today|${st.mood ?: "-"}|${st.photo}"
-        st.bg?.let { if (st.bgFor == want && it in files) return it }
+        val want = turn(st)
+        st.bg?.let { if (st.bgFor == want && Photos.exists(ctx, it)) return it }
+        val noor = st.mood?.let(::inFolder)?.ifEmpty { null } ?: inFolder("")
+        val mine = Photos.forMood(ctx, st.mood)
+        val files = when (st.photos) { "noor" -> noor; "mine" -> mine.ifEmpty { noor }; else -> noor + mine }
         val recent = strings(st.list("recent_bg"))
         val used = recent.filter { it in files }.takeLast(files.size * 2 / 3)
         val pick = PyRandom("bg|$want").choice(files.filter { it !in used })
@@ -105,7 +119,7 @@ object Engine {
         val wm = WallpaperManager.getInstance(ctx)
         check(wm.isWallpaperSupported && wm.isSetWallpaperAllowed) { "this phone doesn't let apps change the wallpaper" }
         val st = load(ctx, today)
-        val photo = choosePhoto(ctx, st, today)
+        val photo = choosePhoto(ctx, st)
         val size = screen(ctx)
         val key = "$today|${st.mood ?: "-"}|${st.shuffle}|$photo|${size.x}x${size.y}|${st.hijriOffset}|${st.where}"
         if (!force && st.lastRendered == key) {
@@ -133,7 +147,9 @@ object Engine {
             "lock" -> painter.paint(today, hijri, sel, photo, text = false).let { set(it, home); it.recycle() }
         }
         if (st.where != "home_only") set(bitmap, lock)
-        image(ctx).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val tmp = File(ctx.filesDir, "wallpaper.tmp")
+        tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        tmp.renameTo(image(ctx))
         bitmap.recycle()
 
         if (before.size == history.size) {

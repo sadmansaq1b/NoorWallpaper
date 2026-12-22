@@ -66,7 +66,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
 
     // ── photo ──
     private fun drawPhoto(c: Canvas, photo: String, f: Finish) {
-        val src = ctx.assets.open("backgrounds/$photo").use { BitmapFactory.decodeStream(it) }
+        val src = Photos.open(ctx, photo).use { BitmapFactory.decodeStream(it) }
         val s = max(w / src.width.toFloat(), h / src.height.toFloat())
         val box = RectF((w - src.width * s) / 2, (h - src.height * s) / 2, (w + src.width * s) / 2, (h + src.height * s) / 2)
 

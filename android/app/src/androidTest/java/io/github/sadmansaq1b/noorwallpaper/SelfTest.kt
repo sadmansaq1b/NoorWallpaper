@@ -22,6 +22,9 @@ class SelfTest : Instrumentation() {
     override fun onStart() {
         step("same picks as the computer version") { samePicks() }
         step("every text fits and has its letters") { everythingFits() }
+        step("your own photos") { ownPhotos() }
+        step("weather") { weather() }
+        step("the widget fits") { widget() }
         step("sample wallpapers") { samples() }
         finish(if (bad == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle().apply {
             putString("stream", report.toString() + if (bad == 0) "ALL GOOD\n" else "$bad FAILED\n")
@@ -80,6 +83,97 @@ class SelfTest : Instrumentation() {
         letters("AmiriQuran.ttf", content.ayat.map { it.text.replace('\u065E', '\u08F1') })
         letters("CormorantGaramond-Medium.ttf", content.ayat.map { it.meaning } + content.hadith.map { it.text })
         return "${content.ayat.size + content.hadith.size} texts, fullest ${(worst * 100).toInt()}%"
+    }
+
+    private fun ownPhotos(): String {
+        val ctx = targetContext
+        check(Photos.list(ctx).isEmpty()) { "there are photos already" }
+        // a sideways photo from a camera: red on the left, and a note that says to turn it right
+        val file = File(ctx.cacheDir, "camera.jpg")
+        val b = Bitmap.createBitmap(4000, 3000, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(b).apply {
+            drawColor(android.graphics.Color.BLUE)
+            drawRect(0f, 0f, 2000f, 3000f, android.graphics.Paint().apply { color = android.graphics.Color.RED })
+        }
+        file.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        android.media.ExifInterface(file.path).apply { setAttribute(android.media.ExifInterface.TAG_ORIENTATION, "6"); saveAttributes() }
+        val names = ArrayList<String>()
+        try {
+            repeat(2) { names += Photos.add(ctx, android.net.Uri.fromFile(file)) }
+            val got = Photos.open(ctx, names[0]).use { android.graphics.BitmapFactory.decodeStream(it) }
+            val screen = Engine.screen(ctx)
+            check(got.width < got.height) { "it lies on its side: ${got.width}x${got.height}" }
+            check(got.width >= screen.x - 1 && got.height >= screen.y - 1) { "too small: ${got.width}x${got.height}" }
+            val top = got.getPixel(got.width / 2, got.height / 10)
+            check(android.graphics.Color.red(top) > 200 && android.graphics.Color.blue(top) < 60) { "it is upside down" }
+
+            fun pick(photos: String, mood: String?, day: Int, edit: Engine.State.() -> Unit = {}) = Engine.choosePhoto(ctx,
+                Engine.State(org.json.JSONObject()).apply { this.photos = photos; this.mood = mood; date = "2026-05-%02d".format(day); edit() })
+            val days = 1..28
+            check(days.all { pick("mine", null, it) in names }) { "only mine" }
+            check(days.none { pick("noor", null, it) in names }) { "only Noor's" }
+            check(days.map { pick("both", null, it) in names }.toSet().size == 2 || days.none { pick("both", null, it) in names }) { "both" }
+            names[1] = Photos.move(ctx, names[1], "sad")
+            check(Photos.moodOf(names[1]) == "sad" && Photos.exists(ctx, names[1]))
+            check(days.all { pick("mine", null, it) == names[0] }) { "a photo for sad days came up without a mood" }
+            check(days.map { pick("mine", "sad", it) }.toSet() == names.toSet()) { "sad" }
+            check(pick("noor", "angry", 1) { Engine.usePhoto(this, names[1]) } == names[1]) { "use it now" }
+            check("angry/" in pick("noor", "angry", 1))
+            Painter(ctx, 1080, 2400).paint(LocalDate.of(2026, 5, 1), toHijri(LocalDate.of(2026, 5, 1), -1),
+                Content.get(ctx).select(LocalDate.of(2026, 5, 1), toHijri(LocalDate.of(2026, 5, 1), -1), null, 0, emptyList()), names[0]).recycle()
+            check(!runCatching { Photos.add(ctx, android.net.Uri.fromFile(File(ctx.filesDir, "nothing.jpg"))) }.isSuccess)
+            names.forEach { Photos.remove(ctx, it) }
+            check(days.none { pick("mine", null, it) in names }) { "a removed photo came up" }
+            return "${got.width}x${got.height}"
+        } finally {
+            File(ctx.filesDir, "photos").deleteRecursively()
+            file.delete()
+        }
+    }
+
+    private fun weather(): String {
+        val now = Weather.now("""{"current":{"time":"2026-12-22T13:30","temperature_2m":-3.4,"weather_code":80,"is_day":0}}""", System.currentTimeMillis())
+        check(now.celsius == -3.4 && now.code == 80 && !now.day && now.fresh)
+        check(!Weather.Now(1.0, 0, true, System.currentTimeMillis() - 7 * 3_600_000).fresh)
+        val c = Weather.cities("""{"results":[{"name":"Dhaka","latitude":23.7104,"longitude":90.40744,"country":"Bangladesh","admin1":"Dhaka Division"},{"name":"X","latitude":1,"longitude":2}]}""")
+        check(c.map { it.place } == listOf("Dhaka, Dhaka Division, Bangladesh", "X")) { c.map { it.place } }
+        check(Weather.cities("{}").isEmpty())
+        val codes = listOf(0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99)
+        for (code in codes) check(Weather.sky(code, true).first != "Weather") { "code $code" }
+        return "${codes.size} kinds"
+    }
+
+    /** Every size and mix of parts, in small and large places: nothing may stick out. */
+    private fun widget(): String {
+        val ctx = targetContext
+        val look = Look(ctx)
+        val d = ctx.resources.displayMetrics.density
+        var n = 0
+        try {
+            look.city = Weather.City("Thiruvananthapuram", "", 1.0, 2.0)
+            look.now = Weather.Now(-23.0, 99, true, System.currentTimeMillis())
+            for (size in listOf("s", "m", "l")) for (parts in 1..15) for ((w, h) in listOf(320 to 180, 250 to 110, 160 to 160, 110 to 50)) {
+                look.size = size
+                look.time = parts and 1 > 0; look.date = parts and 2 > 0; look.hijri = parts and 4 > 0; look.weather = parts and 8 > 0
+                var wrong = ""
+                runOnMainSync {
+                    val v = Widget.views(ctx, w, h).apply(ctx, android.widget.FrameLayout(ctx)) as android.view.ViewGroup
+                    fun exact(dp: Int) = android.view.View.MeasureSpec.makeMeasureSpec((dp * d).toInt(), android.view.View.MeasureSpec.EXACTLY)
+                    v.measure(exact(w), exact(h))
+                    v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+                    val shown = (0 until v.childCount).map { v.getChildAt(it) }.filter { it.visibility == android.view.View.VISIBLE }
+                    for (c in shown) if (c.top < 0 || c.bottom > v.height || c.left < 0 || c.right > v.width || c.height == 0) {
+                        wrong = "$size $parts in ${w}x$h: ${c.left},${c.top},${c.right},${c.bottom} of ${v.width}x${v.height}"
+                    }
+                    if (shown.isEmpty()) wrong = "$size $parts is empty"
+                }
+                check(wrong.isEmpty()) { wrong }
+                n++
+            }
+        } finally {
+            ctx.getSharedPreferences("widget", 0).edit().clear().commit()
+        }
+        return "$n ways"
     }
 
     /** For looking at: the fullest texts, ā ī ḥ and ﷺ, and every mood. */

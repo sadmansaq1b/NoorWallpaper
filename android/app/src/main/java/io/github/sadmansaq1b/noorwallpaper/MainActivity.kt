@@ -1,25 +1,32 @@
 package io.github.sadmansaq1b.noorwallpaper
 
-import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
+import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
+import android.text.InputType
 import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -28,62 +35,73 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** The Set Mood screen. */
-class MainActivity : Activity() {
-    private lateinit var status: TextView
-    private lateinit var date: TextView
-    private val moods = HashMap<String?, TextView>()
-    private lateinit var where: TextView
-    private lateinit var hijri: TextView
-    private lateinit var daily: TextView
-
-    private val serif by lazy { Typeface.createFromAsset(assets, "fonts/CormorantGaramond-Medium.ttf") }
-    private val sans by lazy { Typeface.createFromAsset(assets, "fonts/Inter-Regular.ttf") }
-    private val bold by lazy { Typeface.createFromAsset(assets, "fonts/Inter-SemiBold.ttf") }
+/** The app's four screens: Today, Photos, Widget and Settings. */
+class MainActivity : Ui() {
+    private lateinit var scroll: ScrollView
+    private lateinit var pill: TextView
+    private val pageWidth by lazy { minOf(resources.displayMetrics.widthPixels, dp(520)) - dp(40) }
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
-        val page = column().apply { setPadding(dp(20), dp(28), dp(20), dp(24)) }
-        page.addView(text("NOOR", 13f, GOLD, bold).apply { letterSpacing = .25f })
-        page.addView(text("How is your heart today?", 32f, TEXT, serif), space(top = 8))
-        date = text("", 13f, MUTED, sans)
-        page.addView(date, space(top = 6))
-
-        page.addView(View(this), LinearLayout.LayoutParams(1, dp(22)))
-        for (pair in MOODS.entries.chunked(2)) {
-            page.addView(row(pair.map { (mood, name) -> button(name, TEXT, LINE) { pick(mood) }.also { moods[mood] = it } }))
+        val root = column().apply {
+            fitsSystemWindows = true
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(TOP, NIGHT))
         }
-        page.addView(row(listOf(button("No mood", TEXT, LINE) { pick(null) }.also { moods[null] = it })))
+        scroll = ScrollView(this).apply { id = android.R.id.list; isFillViewport = true; isVerticalScrollBarEnabled = false }
+        pill = text("", 14f, TEXT).apply {
+            background = shape(RAISED, 22)
+            elevation = dp(6).toFloat()
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        root.addView(FrameLayout(this).apply {
+            addView(scroll, MATCH_PARENT, MATCH_PARENT)
+            addView(pill, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { setMargins(dp(20), 0, dp(20), dp(12)) })
+        }, size(MATCH_PARENT, 0, 0, 1f))
+        root.addView(tabs(), wide())
+        setContentView(root)
+        go(tab)
+    }
 
-        page.addView(row(listOf(button("Shuffle today's picks", GOLD, GOLD) {
-            run("Shuffling today's picks…") { shuffle += 1 }
-        })), space(top = 14))
-        page.addView(row(listOf(
-            button("New photo", MUTED, LINE, 13f) { run("Choosing another photo…") { photo += 1 } },
-            button("Copy text", MUTED, LINE, 13f) { copyText() },
-        )))
-        page.addView(row(listOf(
-            button("Save image", MUTED, LINE, 13f) { saveImage() },
-            button("Read more", MUTED, LINE, 13f) { readMore() },
-        )))
-        status = text("", 14f, GOLD, sans)
-        page.addView(status, space(top = 14))
+    private val tabViews = ArrayList<Pair<ImageView, TextView>>()
 
-        page.addView(View(this).apply { setBackgroundColor(LINE) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply { topMargin = dp(18) })
-        daily = setting("New wallpaper every day") { change { daily = !daily } }.also { page.addView(it.first) }.second
-        where = setting("Ayah and hadith on") { chooseWhere() }.also { page.addView(it.first) }.second
-        hijri = setting("Hijri date") { chooseHijri() }.also { page.addView(it.first) }.second
+    private fun tabs() = LinearLayout(this).apply {
+        setPadding(dp(8), dp(4), dp(8), dp(4))
+        listOf("Today" to R.drawable.ic_today, "Photos" to R.drawable.ic_photos, "Widget" to R.drawable.ic_widget,
+            "Settings" to R.drawable.ic_settings).forEachIndexed { i, (name, image) ->
+            val pic = icon(image, MUTED)
+            val word = text(name, 11f, MUTED)
+            tabViews += pic to word
+            addView(asButton(column().apply {
+                gravity = Gravity.CENTER
+                minimumHeight = dp(56)
+                background = pressable(NIGHT, 18)
+                addView(pic, size(dp(23), dp(23)))
+                addView(word, size(WRAP_CONTENT, WRAP_CONTENT, 4))
+            }) { if (tab != i) go(i) }, size(0, WRAP_CONTENT, 0, 1f))
+        }
+    }
 
+    private fun go(which: Int) {
+        tab = which
+        tabViews.forEachIndexed { i, (pic, word) ->
+            val c = if (i == which) GOLD else MUTED
+            pic.setColorFilter(c)
+            word.setTextColor(c)
+            word.typeface = if (i == which) bold else sans
+            (word.parent as View).isSelected = i == which
+        }
+        updates.clear()
+        val page = column().apply { setPadding(dp(20), dp(20), dp(20), dp(72)) }
+        when (which) { 0 -> today(page); 1 -> photos(page); 2 -> widget(page); else -> settings(page) }
         // a phone-width column, centred on tablets
         val frame = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        val width = minOf(resources.displayMetrics.widthPixels, dp(480))
-        frame.addView(page, LinearLayout.LayoutParams(width, WRAP_CONTENT))
-        setContentView(ScrollView(this).apply {
-            fitsSystemWindows = true
-            setBackgroundColor(NIGHT)
-            isFillViewport = true
-            addView(frame)
-        })
+        frame.addView(page, LinearLayout.LayoutParams(pageWidth + dp(40), WRAP_CONTENT))
+        scroll.removeAllViews()
+        scroll.addView(frame)
+        scroll.scrollTo(0, 0)
+        refresh()
     }
 
     override fun onStart() {
@@ -92,6 +110,8 @@ class MainActivity : Activity() {
         // so what is going on is kept outside it.
         listener = ::refresh
         refresh()
+        val look = Look(this)
+        if (look.showsWeather && System.currentTimeMillis() - (look.now?.at ?: 0) > 30 * 60_000) fetchWeather()
     }
 
     override fun onStop() {
@@ -100,62 +120,321 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        val st = Engine.load(this)
-        val today = LocalDate.now()
-        val h = toHijri(today, st.hijriOffset)
-        date.text = "${DAY.format(today)}  ·  ${h.day} ${HIJRI_MONTHS[h.month - 1]} ${h.year}"
-        for ((mood, view) in moods) {
-            val on = mood == st.mood && st.lastRendered != null
-            view.setTextColor(if (on) GOLD else TEXT)
-            view.typeface = if (on) bold else sans
-            view.background = card(if (on) GOLD else LINE)
-            view.isSelected = on
+        for (u in updates) u()
+        pill.text = message
+        pill.setTextColor(if (failed) RED else TEXT)
+        pill.visibility = if (message.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun title(page: LinearLayout, name: String, about: String) {
+        page.addView(text(name, 34f, TEXT, serif))
+        page.addView(text(about, 14f, MUTED).apply { setLineSpacing(0f, 1.2f) }, wide(2))
+        page.gap(20)
+    }
+
+    // ── Today ──
+    private fun today(page: LinearLayout) {
+        val hero = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val preview = picture(22).apply { contentDescription = "Today's wallpaper" }
+        val pw = minOf(dp(140), pageWidth * 2 / 5)
+        hero.addView(asButton(preview) { wholeScreen() }, size(pw, pw * 2))
+        live {
+            val f = Engine.image(this)
+            if (f.exists()) show(preview, "today ${f.lastModified()}") { Photos.small(pw) { f.inputStream() } }
+            else show(preview, "first") { Photos.small(pw) { assets.open("backgrounds/" + assets.list("backgrounds")!!.first { it.endsWith(".jpg") }) } }
         }
-        status.text = message
-        status.setTextColor(if (failed) RED else GOLD)
-        daily.text = if (st.daily) "On" else if (st.lastRendered == null) "After your first pick" else "Off"
-        where.text = when (st.where) { "both" -> "Lock and home screen"; "home_only" -> "Home screen only"; else -> "Lock screen" }
-        hijri.text = when (st.hijriOffset) {
-            0 -> "Umm al-Qura (Saudi)"
-            else -> "${if (st.hijriOffset > 0) "+" else "−"}${kotlin.math.abs(st.hijriOffset)} day" + if (st.hijriOffset == -1) " (Bangladesh)" else ""
+        val date = text("", 13f, MUTED).apply { setLineSpacing(0f, 1.25f) }
+        live {
+            val now = LocalDate.now()
+            val h = toHijri(now, Engine.load(this).hijriOffset)
+            date.text = "${DAY.format(now)}\n${h.day} ${HIJRI_MONTHS[h.month - 1]} ${h.year}"
+        }
+        hero.addView(column().apply {
+            addView(text("How is your heart today?", 30f, TEXT, serif).apply { setLineSpacing(0f, .95f) })
+            addView(date, wide(8))
+            addView(button("Shuffle", R.drawable.ic_shuffle, strong = true) { run("Shuffling today's picks…") { shuffle += 1 } }, wide(18))
+            addView(button("New photo", R.drawable.ic_photos) { run("Choosing another photo…") { photo += 1; bgFor = null } }, wide(8))
+        }, size(0, WRAP_CONTENT, 0, 1f).apply { marginStart = dp(20) })
+        page.addView(hero, wide())
+
+        page.gap(22)
+        for (pair in MOODS.entries.map { it.key to it.value }.chunked(2)) page.addView(row(pair.map { mood(it.first, it.second) }), wide(8))
+        page.addView(mood(null, "No mood"), wide(8))
+        page.gap(16)
+        page.addView(row(listOf(
+            tile("Copy text", R.drawable.ic_copy) { copyText() },
+            tile("Save image", R.drawable.ic_save) { saveImage() },
+            tile("Read more", R.drawable.ic_read) { readMore() },
+        )), wide())
+    }
+
+    private fun mood(key: String?, name: String): View {
+        val v = text(name, 15f, TEXT).apply { gravity = Gravity.CENTER; minHeight = dp(50); setPadding(dp(6), dp(6), dp(6), dp(6)) }
+        live {
+            val st = Engine.load(this)
+            val on = key == st.mood && st.lastRendered != null
+            v.isSelected = on
+            v.background = pressable(if (on) GOLD else CARD)
+            v.setTextColor(if (on) NIGHT else TEXT)
+            v.typeface = if (on) bold else sans
+        }
+        return asButton(v) { run(if (key == null) "Setting a wallpaper…" else "Setting a wallpaper for “$name”…") { mood = key } }
+    }
+
+    private fun wholeScreen() {
+        val f = Engine.image(this)
+        if (!f.exists()) return say("Pick a mood first")
+        val d = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        d.setContentView(ImageView(this).apply {
+            contentDescription = "Today's wallpaper. Tap to close."
+            setImageBitmap(BitmapFactory.decodeFile(f.path))
+            setOnClickListener { d.dismiss() }
+        })
+        d.show()
+    }
+
+    // ── Photos ──
+    private fun photos(page: LinearLayout) {
+        title(page, "Your photos", "Add your own backgrounds. They stay on this phone, and your gallery isn't changed.")
+        page.addView(button("Add photos", R.drawable.ic_add, strong = true) { pickPhotos() }, wide())
+        page.gap(22)
+        page.addView(section("Choose wallpapers from"))
+        page.addView(segments(linkedMapOf("both" to "Both", "mine" to "My photos", "noor" to "Noor's photos"), { Engine.load(this).photos }) {
+            if (it == "mine" && Photos.list(this).isEmpty()) say("Add a photo first")
+            else change(redraw = true) { photos = it; bgFor = null }
+        }, wide())
+        page.gap(22)
+        val grid = column()
+        page.addView(grid, wide())
+        val hint = text("Tap a photo to use it now, keep it for one mood, or remove it.", 13f, MUTED).apply { gravity = Gravity.CENTER }
+        page.addView(hint, wide(14))
+        live {
+            val all = Photos.list(this)
+            hint.text = if (all.isEmpty()) "You haven't added any photos yet." else "Tap a photo to use it now, keep it for one mood, or remove it."
+            if (grid.tag != all) {
+                grid.tag = all
+                grid.removeAllViews()
+                val w = (pageWidth - dp(16)) / 3
+                for (three in all.chunked(3)) {
+                    val line = LinearLayout(this)
+                    three.forEachIndexed { i, name -> line.addView(thumb(name, w), size(w, w * 3 / 2).apply { if (i > 0) marginStart = dp(8) }) }
+                    grid.addView(line, wide(8))
+                }
+            }
         }
     }
 
-    // ── actions ──
-    private fun pick(name: String?) = run(if (name == null) "Setting a wallpaper…" else "Setting a wallpaper for “${MOODS[name]}”…") { mood = name }
+    private fun thumb(name: String, w: Int): View {
+        val pic = picture(16)
+        show(pic, "thumb " + name.substringAfter('/')) { Photos.small(w * 2 / 3) { Photos.open(this, name) } }
+        val mood = Photos.moodOf(name)?.let { MOODS[it] }
+        val cell = FrameLayout(this).apply {
+            contentDescription = "Your photo" + if (mood != null) ", for $mood" else ""
+            addView(pic, MATCH_PARENT, MATCH_PARENT)
+            if (mood != null) addView(text(mood, 11f, TEXT, bold).apply {
+                background = shape(0xB30A1220.toInt(), 12)
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+            }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(6), 0, dp(6), dp(6)) })
+        }
+        return asButton(cell) {
+            AlertDialog.Builder(this).setItems(arrayOf("Use it now", "Show it for…", "Remove")) { _, i ->
+                when (i) {
+                    0 -> run("Setting your photo…") { Engine.usePhoto(this, name) }
+                    1 -> chooseMood(name)
+                    else -> {
+                        Photos.remove(this, name)
+                        if (Photos.list(this).isEmpty() && Engine.load(this).photos == "mine") Engine.change(this) { photos = "both" }
+                        say("Removed. The one in your gallery is still there.")
+                    }
+                }
+            }.show()
+        }
+    }
 
-    private fun run(doing: String, edit: Engine.State.() -> Unit) {
-        if (busy) return
+    private fun chooseMood(name: String) {
+        val keys = listOf(null) + MOODS.keys
+        choose("Show it for", listOf("Any day and mood") + MOODS.values, keys.indexOf(Photos.moodOf(name))) {
+            val to = Photos.move(this, name, keys[it])
+            Engine.change(this) { if (bg == name) bg = to }
+            say(if (keys[it] == null) "It can come up on any day" else "It will come up when you pick ${MOODS[keys[it]]}")
+        }
+    }
+
+    private fun pickPhotos() {
+        val gallery = if (Build.VERSION.SDK_INT >= 33) {
+            Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, minOf(50, MediaStore.getPickImagesMaxLimit()))
+        } else null
+        val files = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        if (gallery != null) try {
+            @Suppress("DEPRECATION") return startActivityForResult(gallery, PHOTOS)
+        } catch (e: ActivityNotFoundException) { Log.i(Engine.TAG, "no photo picker") }
+        launch(files, PHOTOS)
+    }
+
+    private fun addPhotos(from: List<Uri>) {
+        if (from.isEmpty() || busy) return
         busy = true
-        say(doing)
+        say(if (from.size == 1) "Adding your photo…" else "Adding ${from.size} photos…")
         val app = applicationContext
         thread {
+            var added = 0
+            var room = Photos.MOST - Photos.list(app).size
             var error: Throwable? = null
-            try {
-                Engine.change(app, edit)
-                Engine.apply(app, force = true)
-                Daily.schedule(app)
-            } catch (e: Throwable) {
-                Log.e(Engine.TAG, "could not set the wallpaper", e)
-                error = e
+            for (uri in from) {
+                if (room-- <= 0) { error = IllegalStateException("there is room for ${Photos.MOST} photos"); break }
+                try { Photos.add(app, uri); added++ } catch (e: Throwable) { Log.e(Engine.TAG, "could not add a photo", e); error = e }
             }
-            Handler(Looper.getMainLooper()).post {
+            MAIN.post {
                 busy = false
-                if (error == null) say("Done. Your wallpaper is set.")
-                else say("Couldn't set the wallpaper: ${error.message ?: error.javaClass.simpleName}", bad = true)
+                val done = if (added == 1) "Added. Tap it to use it now." else "Added $added photos. Tap one to use it now."
+                if (error == null) say(done)
+                else say((if (added > 0) "Added $added, but not all: " else "Couldn't add it: ") + (error.message ?: error.javaClass.simpleName), bad = true)
             }
         }
     }
 
-    /** Change a setting, and redraw if there is a wallpaper to redraw. */
-    private fun change(redraw: Boolean = false, edit: Engine.State.() -> Unit) {
-        if (busy) return
-        if (redraw && Engine.load(this).lastRendered != null) return run("Updating your wallpaper…", edit)
-        if (Engine.load(this).lastRendered == null && !redraw) return say("Pick a mood first")
-        Engine.change(this, edit)
+    // ── Widget ──
+    private fun widget(page: LinearLayout) {
+        title(page, "Time and weather", "A widget for your home screen. This is how it will look.")
+        val stage = FrameLayout(this).apply { round(this, 24) }
+        val behind = picture(24)
+        stage.addView(behind, MATCH_PARENT, MATCH_PARENT)
+        val holder = FrameLayout(this)
+        stage.addView(holder, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { setMargins(dp(18), dp(18), dp(18), dp(18)) })
+        page.addView(stage, size(MATCH_PARENT, dp(196)))
+        live {
+            val photo = Engine.load(this).bg?.takeIf { Photos.exists(this, it) } ?: assets.list("backgrounds")!!.first { it.endsWith(".jpg") }
+            show(behind, "behind $photo") { Photos.small(pageWidth / 2) { Photos.open(this, photo) } }
+            val now = "${Look(this)} ${LocalDate.now()} ${Engine.load(this).hijriOffset}"
+            if (holder.tag != now) {
+                holder.tag = now
+                holder.removeAllViews()
+                val w = (pageWidth / resources.displayMetrics.density).toInt() - 36
+                holder.addView(Widget.views(this, w, 160).apply(this, holder))
+            }
+        }
+        page.addView(button("Add to home screen", R.drawable.ic_add, strong = true) { addWidget() }, wide(14))
+        page.addView(text("To take it off again, hold it on the home screen and drag it to Remove.", 12f, MUTED).apply { gravity = Gravity.CENTER }, wide(10))
+
+        page.gap(22)
+        page.addView(section("Show"))
+        fun part(name: String, on: Look.() -> Boolean, flip: Look.() -> Unit) = switch(name, null, { Look(this).on() }) {
+            val l = Look(this)
+            if (l.on() && listOf(l.time, l.date, l.hijri, l.showsWeather).count { it } == 1) say("Keep at least one of these on")
+            else look(flip)
+        }
+        page.addView(card(
+            part("Time", { time }) { time = !time },
+            part("Date", { date }) { date = !date },
+            part("Hijri date", { hijri }) { hijri = !hijri },
+            part("Weather", { showsWeather }) {
+                if (weather) { weather = false; now = null }
+                else if (city == null) askCity()
+                else { weather = true; fetchWeather() }
+            },
+        ))
+        val more = card(
+            choice("City", { Look(this).city?.name.orEmpty() }) { askCity() },
+            segmentRow("Degrees", linkedMapOf("c" to "°C", "f" to "°F"), { if (Look(this).fahrenheit) "f" else "c" }) { look { fahrenheit = it == "f" } },
+        )
+        page.addView(more, wide(10))
+        live { more.visibility = if (Look(this).showsWeather) View.VISIBLE else View.GONE }
+        page.addView(asButton(text("Weather data by Open-Meteo.com. It is off until you choose a city. Then the app asks for that city's weather about once an hour, and uses the internet for nothing else.", 12f, MUTED)
+            .apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(10), dp(4), dp(10)) }) { web(Weather.SITE) }, wide())
+
+        page.gap(14)
+        page.addView(section("Style"))
+        page.addView(card(
+            segmentRow("Back", linkedMapOf("clear" to "Clear", "glass" to "Glass", "solid" to "Solid"), { Look(this).back }) { look { back = it } },
+            segmentRow("Text", linkedMapOf("cream" to "Cream", "gold" to "Gold", "white" to "White"), { Look(this).colour }) { look { colour = it } },
+            segmentRow("Size", linkedMapOf("s" to "Small", "m" to "Medium", "l" to "Large"), { Look(this).size }) { look { size = it } },
+        ).apply { setPadding(0, dp(6), 0, dp(6)) })
+    }
+
+    private fun look(edit: Look.() -> Unit) {
+        Look(this).edit()
+        Widget.update(this)
         Daily.schedule(this)
-        if (Engine.load(this).daily) Daily.checkNow(this)
-        say("")
+        refresh()
+    }
+
+    private fun addWidget() {
+        val all = getSystemService(AppWidgetManager::class.java)
+        if (all.isRequestPinAppWidgetSupported && all.requestPinAppWidget(ComponentName(this, ClockWidget::class.java), null, null)) return
+        AlertDialog.Builder(this).setTitle("Add it by hand")
+            .setMessage("Hold an empty place on your home screen, choose Widgets, and look for Noor Wallpaper.")
+            .setPositiveButton("OK", null).show()
+    }
+
+    private fun askCity() {
+        val name = EditText(this).apply {
+            hint = "For example Dhaka"
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+        }
+        val box = FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(name) }
+        val d = AlertDialog.Builder(this).setTitle("Which city?").setView(box)
+            .setPositiveButton("Search") { _, _ -> findCity(name.text.toString()) }
+            .setNegativeButton("Cancel", null).create()
+        name.setOnEditorActionListener { _, _, _ -> d.dismiss(); findCity(name.text.toString()); true }
+        @Suppress("DEPRECATION")
+        d.window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        d.show()
+        name.requestFocus()
+    }
+
+    private fun findCity(name: String) {
+        if (name.isBlank()) return
+        say("Looking for ${name.trim()}…", stay = true)
+        thread {
+            val found = try { Weather.search(name) } catch (e: Exception) { Log.w(Engine.TAG, "city search failed: $e"); null }
+            MAIN.post {
+                if (found == null) say("Couldn't reach the weather service. Are you online?", bad = true)
+                else if (found.isEmpty()) say("No city called ${name.trim()}. Try its English name.", bad = true)
+                else {
+                    say("")
+                    if (!isFinishing && !isDestroyed) choose("Which one?", found.map { it.place }, -1) {
+                        look { city = found[it]; weather = true }
+                        fetchWeather()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun fetchWeather() {
+        val app = applicationContext
+        thread {
+            val ok = Weather.refresh(app)
+            Widget.update(app)
+            MAIN.post { if (ok) listener?.invoke() else say("Couldn't get the weather. It will try again.", bad = true) }
+        }
+    }
+
+    // ── Settings ──
+    private fun settings(page: LinearLayout) {
+        title(page, "Settings", "Noor Wallpaper ${packageManager.getPackageInfo(packageName, 0).versionName}")
+        page.addView(section("Wallpaper"))
+        page.addView(card(
+            switch("New wallpaper every day", "Soon after midnight", { Engine.load(this).daily }) { change { daily = !daily } },
+            choice("Ayah and hadith on", { when (Engine.load(this).where) { "both" -> "Lock and home screen"; "home_only" -> "Home screen only"; else -> "Lock screen" } }) { chooseWhere() },
+            choice("Hijri date", {
+                when (val o = Engine.load(this).hijriOffset) {
+                    0 -> "Umm al-Qura (Saudi)"
+                    else -> "${if (o > 0) "+" else "−"}${kotlin.math.abs(o)} day" + if (o == -1) " (Bangladesh)" else ""
+                }
+            }) { chooseHijri() },
+        ))
+        page.gap(22)
+        page.addView(section("About"))
+        page.addView(card(
+            choice("Source code", { "GitHub" }) { web("https://github.com/sadmansaq1b/NoorWallpaper") },
+            choice("Qur'an translations", { "QuranEnc.com" }) { web("https://quranenc.com") },
+            choice("Hadith", { "HadeethEnc.com" }) { web("https://hadeethenc.com") },
+            choice("Weather", { "Open-Meteo.com" }) { web(Weather.SITE) },
+        ))
+        page.addView(text("Free and open source. No ads, no accounts, no tracking.", 12f, MUTED).apply { gravity = Gravity.CENTER }, wide(16))
     }
 
     private fun chooseWhere() {
@@ -172,6 +451,44 @@ class MainActivity : Activity() {
         choose("What is today's date?", names, offsets.indexOf(Engine.load(this).hijriOffset)) {
             change(redraw = true) { hijriOffset = offsets[it] }
         }
+    }
+
+    // ── actions ──
+    private fun run(doing: String, edit: Engine.State.() -> Unit) {
+        if (busy) return
+        busy = true
+        say(doing)
+        val app = applicationContext
+        thread {
+            var error: Throwable? = null
+            try {
+                Engine.change(app, edit)
+                Engine.apply(app, force = true)
+                Daily.schedule(app)
+                Widget.update(app)
+            } catch (e: Throwable) {
+                Log.e(Engine.TAG, "could not set the wallpaper", e)
+                error = e
+            }
+            MAIN.post {
+                busy = false
+                if (error == null) say("Done. Your wallpaper is set.")
+                else say("Couldn't set the wallpaper: ${error.message ?: error.javaClass.simpleName}", bad = true)
+            }
+        }
+    }
+
+    /** Change a setting, and redraw if there is a wallpaper to redraw. */
+    private fun change(redraw: Boolean = false, edit: Engine.State.() -> Unit) {
+        if (busy) return
+        val started = Engine.load(this).lastRendered != null
+        if (redraw && started) return run("Updating your wallpaper…", edit)
+        if (!started && !redraw) return say("Pick a mood first")
+        Engine.change(this, edit)
+        Daily.schedule(this)
+        Widget.update(this)
+        if (Engine.load(this).daily) Daily.checkNow(this)
+        say("")
     }
 
     private fun choose(title: String, names: List<String>, now: Int, done: (Int) -> Unit) {
@@ -193,7 +510,7 @@ class MainActivity : Activity() {
         val (ayah, hadith) = picks() ?: return
         val pages = listOfNotNull(ayah.ref to Engine.ayahUrl(ayah), Engine.hadithUrl(hadith)?.let { hadith.ref to it })
         AlertDialog.Builder(this).setTitle("Read with explanation")
-            .setItems(pages.map { it.first }.toTypedArray()) { _, i -> launch(Intent(Intent.ACTION_VIEW, Uri.parse(pages[i].second)), null) }
+            .setItems(pages.map { it.first }.toTypedArray()) { _, i -> web(pages[i].second) }
             .show()
     }
 
@@ -203,6 +520,8 @@ class MainActivity : Activity() {
             .putExtra(Intent.EXTRA_TITLE, "noor_${LocalDate.now()}.png"), SAVE)
     }
 
+    private fun web(page: String) = launch(Intent(Intent.ACTION_VIEW, Uri.parse(page)), null)
+
     private fun launch(intent: Intent, request: Int?) = try {
         if (request == null) startActivity(intent) else @Suppress("DEPRECATION") startActivityForResult(intent, request)
     } catch (e: ActivityNotFoundException) {
@@ -211,8 +530,12 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        val to = data?.data
-        if (request != SAVE || result != RESULT_OK || to == null) return
+        if (result != RESULT_OK || data == null) return
+        if (request == PHOTOS) {
+            val clip = data.clipData
+            return addPhotos(if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(data.data))
+        }
+        val to = data.data ?: return
         try {
             contentResolver.openOutputStream(to)!!.use { out -> Engine.image(this).inputStream().use { it.copyTo(out) } }
             say("Image saved")
@@ -221,84 +544,27 @@ class MainActivity : Activity() {
         }
     }
 
-    // ── building blocks ──
-    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-
-    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-    private fun space(top: Int) = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(top) }
-
-    private fun text(s: String, size: Float, colour: Int, face: Typeface) = TextView(this).apply {
-        text = s
-        textSize = size
-        typeface = face
-        gravity = Gravity.CENTER
-        setTextColor(colour)
-    }
-
-    private fun card(line: Int) = RippleDrawable(ColorStateList.valueOf(RIPPLE), GradientDrawable().apply {
-        setColor(CARD)
-        cornerRadius = dp(6).toFloat()
-        setStroke(dp(1), line)
-    }, null)
-
-    private fun button(name: String, colour: Int, line: Int, size: Float = 15f, click: () -> Unit) = text(name, size, colour, sans).apply {
-        minHeight = dp(if (size < 15) 48 else 52)
-        setPadding(dp(6), dp(6), dp(6), dp(6))
-        background = card(line)
-        isClickable = true
-        isFocusable = true
-        accessibilityDelegate = AS_BUTTON
-        setOnClickListener { click() }
-    }
-
-    private fun row(views: List<View>) = LinearLayout(this).apply {
-        for (v in views) addView(v, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
-    }
-
-    private fun setting(name: String, click: () -> Unit): Pair<View, TextView> {
-        val value = text("", 14f, GOLD, sans).apply { gravity = Gravity.END }
-        val line = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(52)
-            setPadding(dp(4), 0, dp(4), 0)
-            background = RippleDrawable(ColorStateList.valueOf(RIPPLE), null, GradientDrawable().apply { setColor(Color.WHITE) })
-            accessibilityDelegate = AS_BUTTON
-            addView(text(name, 14f, TEXT, sans), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-            addView(value, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
-            setOnClickListener { click() }
-        }
-        return line to value
-    }
-
     private companion object {
-        val NIGHT = Color.parseColor("#0A1730")
-        val CARD = Color.parseColor("#12233F")
-        val LINE = Color.parseColor("#223556")
-        val RIPPLE = Color.parseColor("#33D8B670")
-        val GOLD = Color.parseColor("#D8B670")
-        val TEXT = Color.parseColor("#F4F0E6")
-        val MUTED = Color.parseColor("#AEB4BF")
-        val RED = Color.parseColor("#E08A8A")
+        val TOP = 0xFF13203A.toInt()
         val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
         const val SAVE = 1
-
-        val AS_BUTTON = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = "android.widget.Button"
-            }
-        }
+        const val PHOTOS = 2
+        val MAIN = Handler(Looper.getMainLooper())
 
         // main thread only
+        var tab = 0
         var busy = false
         var message = ""
         var failed = false
         var listener: (() -> Unit)? = null
+        private val hide = Runnable { message = ""; listener?.invoke() }
 
-        fun say(text: String, bad: Boolean = false) {
+        /** Show a line at the bottom: for a few seconds, or while something is going on. */
+        fun say(text: String, bad: Boolean = false, stay: Boolean = busy) {
             message = text
             failed = bad
+            MAIN.removeCallbacks(hide)
+            if (!stay) MAIN.postDelayed(hide, if (bad) 8000 else 4000)
             listener?.invoke()
         }
     }

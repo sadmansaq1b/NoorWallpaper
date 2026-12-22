@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="night">#0A1730</color>
+    <color name="night">#0A1220</color>
     <color name="gold">#D8B670</color>
     <style name="Noor" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
         <item name="android:colorAccent">@color/gold</item>
         <item name="android:statusBarColor">@color/night</item>
         <item name="android:navigationBarColor">@color/night</item>
+        <item name="android:alertDialogTheme">@style/NoorDialog</item>
+    </style>
+    <style name="NoorDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog</item>
+        <item name="android:colorAccent">@color/gold</item>
+        <item name="android:buttonBarButtonStyle">@style/NoorDialogButton</item>
+    </style>
+    <style name="NoorDialogButton" parent="android:Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
     </style>
 </resources>
