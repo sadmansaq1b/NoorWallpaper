@@ -433,7 +433,7 @@ class MainActivity : Ui() {
         page.gap(22)
         page.addView(section("About"))
         page.addView(card(
-            choice("Source code", { "GitHub" }) { web("https://github.com/sadmansaq1b/NoorWallpaper") },
+            choice("Source code", { "GitHub" }) { web("https://github.com/sadmansaq1b/noor-al-qalb") },
             choice("Qur'an translations", { "QuranEnc.com" }) { web("https://quranenc.com") },
             choice("Hadith", { "HadeethEnc.com" }) { web("https://hadeethenc.com") },
             choice("Weather", { "Open-Meteo.com" }) { web(Weather.SITE) },

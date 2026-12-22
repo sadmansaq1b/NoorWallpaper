@@ -76,7 +76,7 @@ def linux(app: Path, out: Path, work: Path, version: str, _):
         "Section: utils\nPriority: optional\nDepends: libc6, libx11-6, libxft2, libfontconfig1\n"
         "Recommends: x11-xserver-utils, xdg-utils\n"
         "Maintainer: sadmansaq1b <sadmansaq1b@users.noreply.github.com>\n"
-        "Homepage: https://github.com/sadmansaq1b/NoorWallpaper\n"
+        "Homepage: https://github.com/sadmansaq1b/noor-al-qalb\n"
         "Description: A new wallpaper every day with an ayah and a hadith for your mood\n")
     run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", deb, out / f"noor-al-qalb_{version}_amd64.deb")
 

@@ -14,8 +14,8 @@
 AppId={{{#AppGuid}}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisherURL=https://github.com/sadmansaq1b/NoorWallpaper
-AppSupportURL=https://github.com/sadmansaq1b/NoorWallpaper/issues
+AppPublisherURL=https://github.com/sadmansaq1b/noor-al-qalb
+AppSupportURL=https://github.com/sadmansaq1b/noor-al-qalb/issues
 DefaultDirName={localappdata}\Programs\{#AppName}
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible

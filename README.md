@@ -6,10 +6,10 @@ Every day, a new wallpaper with one ayah (Arabic and English) and one hadith.
 The picks follow the Hijri date and your mood. For Windows, macOS, Linux and Android.
 It was called Noor Wallpaper until version 1.2.0.
 
-[![Set Mood: one click and the wallpaper changes](docs/set-mood.webp)](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest/download/NoorWallpaper-promo.mp4)
+[![Set Mood: one click and the wallpaper changes](docs/set-mood.webp)](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest/download/NoorWallpaper-promo.mp4)
 
 *One click on Set Mood and the wallpaper changes. Click the animation for the 30-second promo video
-([vertical version](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest/download/NoorWallpaper-promo-vertical.mp4)).*
+([vertical version](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest/download/NoorWallpaper-promo-vertical.mp4)).*
 
 ![Wallpaper on a Friday with the anxious mood](previews/preview_2026-11-27_anxious.png)
 
@@ -23,7 +23,7 @@ It was called Noor Wallpaper until version 1.2.0.
 
 ## Install
 Download the file for your system from the
-[latest release](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest). None of them need
+[latest release](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest). None of them need
 Python, and all come with 75 photos.
 
 | System | File |
@@ -36,7 +36,7 @@ Python, and all come with 75 photos.
 | Android 8 and newer | `NoorAlQalb-<version>-android.apk` |
 
 The Mac, Linux and Android versions are new and have only been tested on GitHub's build machines. If something
-looks wrong on yours, please [open an issue](https://github.com/sadmansaq1b/NoorWallpaper/issues).
+looks wrong on yours, please [open an issue](https://github.com/sadmansaq1b/noor-al-qalb/issues).
 
 **Windows.** Open the file and click through. No admin rights needed. The installer isn't signed, so
 Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**.
@@ -165,7 +165,7 @@ Pull requests are welcome, especially corrections to hadith references and Engli
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first. CI checks the Arabic against
 `quran.json`, and that every text renders and fits.
 
-Questions and ideas go in [Discussions](https://github.com/sadmansaq1b/NoorWallpaper/discussions).
+Questions and ideas go in [Discussions](https://github.com/sadmansaq1b/noor-al-qalb/discussions).
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems
 privately, as described in [SECURITY.md](SECURITY.md).
 
