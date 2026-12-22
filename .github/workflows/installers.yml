@@ -1,6 +1,6 @@
 name: installers
 
-# Pushing a tag such as v1.2.0 builds the installers for Windows, macOS and Linux and attaches them
+# Pushing a tag such as v1.2.0 builds the installers for Windows, macOS, Linux and Android and attaches them
 # to one draft release. Branches named installers/... build and test them without a release.
 on:
   push:
@@ -107,9 +107,14 @@ jobs:
           name: installer-${{ matrix.name }}
           path: dist/*
 
+  android:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
   release:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write

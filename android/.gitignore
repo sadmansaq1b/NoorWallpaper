@@ -1,0 +1,11 @@
+.gradle/
+.idea/
+.kotlin/
+build/
+local.properties
+*.jks
+*.p12
+*.keystore
+# made by tools/build_android_assets.py
+app/src/main/assets/
+app/src/androidTest/assets/

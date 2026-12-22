@@ -1,0 +1,154 @@
+package io.github.sadmansaq1b.noorwallpaper
+
+import android.content.Context
+import org.json.JSONObject
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.chrono.HijrahDate
+import java.time.temporal.ChronoField
+
+/**
+ * Which ayah and hadith to show. The same rules as select() in wallpaper_core.py: change both together.
+ * SelfTest compares the two over a few thousand days and moods.
+ */
+class Entry(val id: String, val text: String, val meaning: String, val ref: String, val by: String, val tags: List<String>)
+
+class Hijri(val year: Int, val month: Int, val day: Int)
+
+class Selection(
+    val ayah: Entry, val hadith: Entry, val mood: String?,
+    val ayahReason: String, val hadithReason: String, val label: String?,
+)
+
+val MOODS = linkedMapOf(
+    "anxious" to "Anxious", "sad" to "Sad", "angry" to "Angry", "lonely" to "Lonely",
+    "unmotivated" to "Unmotivated", "overwhelmed" to "Overwhelmed", "rizq" to "Worried about rizq",
+    "grateful" to "Grateful", "hopeful" to "Hopeful", "driven" to "Driven",
+)
+
+val HIJRI_MONTHS = listOf(
+    "Muharram", "Safar", "Rabi' al-Awwal", "Rabi' al-Akhir", "Jumada al-Ula", "Jumada al-Akhirah",
+    "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhul Qa'dah", "Dhul Hijjah",
+)
+
+/** In order of priority. */
+private val OCCASIONS = linkedMapOf(
+    "eid_fitr" to "Eid al-Fitr · Eid Mubarak",
+    "eid_adha" to "Eid al-Adha · Eid Mubarak",
+    "arafah" to "Day of Arafah",
+    "last_ten" to "The last ten nights",
+    "ramadan" to "Ramadan",
+    "dhul_hijjah_10" to "The ten days of Dhul Hijjah",
+    "ashura" to "Ashura",
+    "friday" to "Jumu'ah · read Surah al-Kahf",
+    "ayyam_bid" to "Ayyam al-Bid · the white days",
+    "mon_thu" to "A sunnah fasting day",
+    "shawwal" to "Shawwal · the six fasts",
+    "muharram" to "Muharram · the month of Allah",
+    "rajab" to "Rajab · a sacred month",
+    "shaban" to "Sha'ban",
+    "sacred_month" to "A sacred month",
+)
+
+/** Whole-month labels and the like: they never override a mood. */
+private val WEAK = setOf("sacred_month", "muharram", "rajab", "shaban", "shawwal", "mon_thu")
+
+fun toHijri(day: LocalDate, offset: Int): Hijri {
+    val h = HijrahDate.from(day.plusDays(offset.toLong()))
+    return Hijri(h.get(ChronoField.YEAR), h.get(ChronoField.MONTH_OF_YEAR), h.get(ChronoField.DAY_OF_MONTH))
+}
+
+fun occasionsFor(day: LocalDate, hijri: Hijri): List<String> {
+    val m = hijri.month
+    val d = hijri.day
+    val occ = HashSet<String>()
+    if (m == 10 && d <= 3) occ += "eid_fitr"
+    if (m == 12 && d in 10..13) occ += "eid_adha"
+    if (m == 12 && d == 9) occ += "arafah"
+    if (m == 9) occ += "ramadan"
+    if (m == 9 && d >= 21) occ += "last_ten"
+    if (m == 12 && d <= 8) occ += "dhul_hijjah_10"
+    if (m == 1 && d in 9..10) occ += "ashura"
+    if (day.dayOfWeek == DayOfWeek.FRIDAY) occ += "friday"
+    val eid = "eid_fitr" in occ || "eid_adha" in occ
+    // no white-days label on 13 Dhul Hijjah (a day of Tashriq, fasting not allowed)
+    if (d in 13..15 && m != 9 && !(m == 12 && d == 13)) occ += "ayyam_bid"
+    if ((day.dayOfWeek == DayOfWeek.MONDAY || day.dayOfWeek == DayOfWeek.THURSDAY) && m != 9 && !eid) occ += "mon_thu"
+    if (m == 10 && d > 3) occ += "shawwal"
+    if (m == 1) occ += "muharram"
+    if (m == 7) occ += "rajab"
+    if (m == 8) occ += "shaban"
+    if (m == 11 || m == 12 || m == 1 || m == 7) occ += "sacred_month"
+    return OCCASIONS.keys.filter { it in occ }
+}
+
+class Content(val ayat: List<Entry>, val hadith: List<Entry>) {
+    private val byId = (ayat + hadith).associateBy { it.id }
+
+    operator fun get(id: String): Entry? = byId[id]
+
+    fun select(day: LocalDate, hijri: Hijri, mood: String?, shuffle: Int, seen: List<String>): Selection {
+        val occ = occasionsFor(day, hijri)
+        val strong = occ.filter { it !in WEAK }
+        val base = "$day|$shuffle"
+        // Occasions with only a few texts rest for about a month once shown.
+        val resting = seen.takeLast(60).toSet()
+        val moods = listOfNotNull(mood)
+
+        fun first(items: List<Entry>, kind: String, tags: List<String>): Pair<Entry, String> {
+            for (t in tags) {
+                val pool = items.filter { t in it.tags && !(t in occ && it.id in resting) }
+                if (pool.isNotEmpty()) return pick(pool, "$base|$kind|$t", seen) to t
+            }
+            error("no text for $tags")
+        }
+
+        // ayah: strong occasion > mood > weak occasion > general
+        val (ayah, why) = first(ayat, "a", strong + moods + occ.filter { it !in strong } + "general")
+        // hadith: mood > another strong occasion > the ayah's occasion > weak occasion > general
+        val (had, hadWhy) = first(hadith, "h", moods + strong.filter { it != why } +
+            listOf(why).filter { it in occ } + occ.filter { it !in strong && it != why } + "general")
+
+        val shown = strong.ifEmpty { if (mood != null) emptyList() else occ }
+        val label = when {
+            shown.isNotEmpty() -> OCCASIONS[shown[0]]
+            mood == "rizq" -> "for when you worry about rizq"
+            mood != null -> "for when you feel $mood"
+            else -> null
+        }
+        return Selection(ayah, had, mood, why, hadWhy, label)
+    }
+
+    /** Prefers what hasn't been seen, then the half shown longest ago. */
+    private fun pick(pool: List<Entry>, seed: String, seen: List<String>): Entry {
+        val last = HashMap<String, Int>()
+        seen.forEachIndexed { n, id -> last[id] = n }
+        val fresh = pool.filter { it.id !in last }
+            .ifEmpty { pool.sortedBy { last[it.id] }.take(maxOf(1, pool.size / 2)) }
+        return PyRandom(seed).choice(fresh)
+    }
+
+    companion object {
+        @Volatile private var loaded: Content? = null
+
+        fun get(ctx: Context): Content = loaded ?: synchronized(this) {
+            loaded ?: load(ctx).also { loaded = it }
+        }
+
+        private fun load(ctx: Context): Content {
+            val files = listOf("content.json", "library.json").map {
+                JSONObject(ctx.assets.open(it).bufferedReader().use { r -> r.readText() })
+            }
+            fun all(kind: String, text: String) = files.flatMap { f ->
+                val list = f.getJSONArray(kind)
+                List(list.length()) { i ->
+                    val o = list.getJSONObject(i)
+                    val tags = o.getJSONArray("tags")
+                    Entry(o.getString("id"), o.getString(text), o.optString("meaning"), o.getString("ref"),
+                        o.optString("by"), List(tags.length()) { tags.getString(it) })
+                }
+            }
+            return Content(all("ayat", "arabic"), all("hadith", "text"))
+        }
+    }
+}
