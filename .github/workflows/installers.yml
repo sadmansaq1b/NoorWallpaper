@@ -73,7 +73,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends xvfb xfce4-session xfwm4 xfdesktop4 xfconf dbus-x11 \
-            x11-xserver-utils imagemagick xdotool libxft2 gsettings-desktop-schemas libglib2.0-bin
+            x11-xserver-utils imagemagick xdotool desktop-file-utils libxft2 gsettings-desktop-schemas libglib2.0-bin
           curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
           chmod +x "$RUNNER_TEMP/appimagetool"
           echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"

@@ -9,6 +9,7 @@ Windows  NoorWallpaper-Setup-<version>.exe    needs Inno Setup 6 (https://jrsoft
 macOS    NoorWallpaper-<version>-<arch>.dmg
 Linux    noor-wallpaper_<version>_amd64.deb   needs dpkg-deb
          NoorWallpaper-<version>-x86_64.AppImage   only if APPIMAGETOOL is the path of appimagetool
+                                              (which needs desktop-file-utils)
 """
 import argparse
 import os
