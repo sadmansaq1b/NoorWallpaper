@@ -103,6 +103,7 @@ class App:
         root.after(300, lambda: root.attributes("-topmost", False))
         root.focus_force()
         root.after(100, self._poll)
+        root.after(1000, self._look_again)
 
     # ── small parts ──
     def px(self, n) -> int:
@@ -244,6 +245,7 @@ class App:
         top = tk.Frame(page, bg=NIGHT)
         top.pack(fill="x")
         w, h = 480, 270
+        self.showing = self._stamp()
         image = engine.current_image() or next(iter(engine.list_backgrounds(self.cfg)), None)
         pic = tk.Label(top, bg=NIGHT, bd=0)
         try:
@@ -461,6 +463,19 @@ class App:
         except queue.Empty:
             pass
         self.root.after(80, self._poll)
+
+    @staticmethod
+    def _stamp():
+        try:
+            return (p := engine.current_image()) and p.stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def _look_again(self):
+        """The engine made a wallpaper meanwhile: the first one, or a new day's."""
+        if self.page == "today" and not self.busy and self._stamp() != self.showing:
+            self.again()
+        self.root.after(1000, self._look_again)
 
     def redraw(self, msg, finished="Done. Your wallpaper is set."):
         """Draw and set the wallpaper with the state and settings as they are now."""

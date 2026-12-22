@@ -10,8 +10,12 @@ python packaging/smoke.py /usr/bin/noor-al-qalb shots
 # a real click on one of the moods
 export NOOR_DATA=/tmp/noor-click
 noor-al-qalb & sleep 7
-id=$(xdotool search --name 'Noor al-Qalb' | tail -1)
-eval "$(xdotool getwindowgeometry --shell "$id")"
+WIDTH=0
+for id in $(xdotool search --onlyvisible --name 'Noor al-Qalb'); do  # there is more than one with this name
+  eval "$(xdotool getwindowgeometry --shell "$id")"
+  echo "window $id at $X,$Y size ${WIDTH}x$HEIGHT"
+  [ "$WIDTH" -ge 900 ] && [ "$HEIGHT" -ge 550 ] && break
+done
 xdotool mousemove $((X + WIDTH * 30 / 100)) $((Y + HEIGHT * 68 / 100)) click 1
 sleep 9
 import -window root shots/after-click.png
