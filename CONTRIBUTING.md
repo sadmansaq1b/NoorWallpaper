@@ -9,10 +9,12 @@ most valuable contributions of all.
 2. **Hadith references use [sunnah.com](https://sunnah.com) numbering.** If you think a
    reference or wording is wrong, open a *Hadith / ayah correction* issue with a link, or
    send a PR that explains the change. Don't silently "fix" a number.
-3. **No music or audio.** No sound effects either.
-4. **Stay light.** Plain Python, Pillow, HarfBuzz and FreeType. No tray-icon libraries or GUI
+3. **Never edit `library.json`.** Its texts are published by QuranEnc.com and HadeethEnc.com, which
+   allow sharing only if nothing is changed. If a text has a mistake, report it to them.
+4. **No music or audio.** No sound effects either.
+5. **Stay light.** Plain Python, Pillow, HarfBuzz and FreeType. No tray-icon libraries or GUI
    frameworks beyond tkinter. The engine should idle at about 0% CPU.
-5. **Keep Arabic shaping on HarfBuzz + FreeType.** Pillow's own Arabic support depends on
+6. **Keep Arabic shaping on HarfBuzz + FreeType.** Pillow's own Arabic support depends on
    raqm/fribidi, which is often missing on Windows.
 
 ## Setup
@@ -38,6 +40,38 @@ Add `(text, reference, tags)` to `HADITH` in `build_content.py`, for example
 `("...", "Sahih Muslim 2699", ["anxious", "general"])`. Prefer sahih narrations, and give the
 reference exactly as sunnah.com shows it.
 
+## Adding from the large library
+`sources/` holds hand-made lists, and `tools/build_library.py` turns them into `library.json`:
+- `picks_quran.txt`: moods, then passages such as `39:53` or `94:5+6` (`+` keeps them together)
+- `picks_hadith.txt`: moods, then HadeethEnc ids (the number at the end of a hadith's web address)
+- `skip_quran.txt`: passages left out because they don't stand well alone
+
+Read each text in context before adding it. Then run `python tools/build_library.py` (it needs
+internet) and commit the list and `library.json` together. Fixing a wrong mood is a one-line change
+in these lists, and very welcome.
+
+## Adding a mood photo
+The photo should answer the feeling, not mirror it. An anxious person needs comfort, not a storm:
+
+| Mood | What it needs | Look for | Avoid |
+|---|---|---|---|
+| anxious | comfort | pastel light, still water, soft haze | waves, darkness, sharp peaks |
+| sad | warmth | sun through trees, golden fields | rain, grey fog, bare trees |
+| lonely | company | lit windows, evening glow, a warm moon | empty roads, cold night skies |
+| overwhelmed | room to breathe | one horizon, empty sky or sand | busy detail |
+| angry | cooling | leaves, moss, quiet water | red and orange, crashing water |
+| unmotivated | a first step | paths and roads with light ahead | dead ends |
+| rizq | plenty | fields, terraces, harvest | dry land |
+| grateful | beauty | blossom, green valleys | gloom |
+| hopeful | dawn | sunrise, light breaking through | sunset storms |
+| driven | height | peaks, clear air | fog |
+
+How much each mood is softened and tinted is set in `FINISH` in `wallpaper_core.py`.
+
+Add a line to `sources/photos.json`. Only CC0 or public-domain photos from Wikimedia Commons, with
+no people as the subject and calm space on the right for the text. Add the credit to
+`backgrounds/README.md`.
+
 ## Tags
 - Moods: `anxious sad angry lonely unmotivated overwhelmed rizq grateful hopeful driven`
 - Occasions: `friday mon_thu ayyam_bid ramadan last_ten shawwal eid_fitr dhul_hijjah_10 arafah
@@ -45,11 +79,18 @@ reference exactly as sunnah.com shows it.
 - `general`: shown on ordinary days
 
 ## Ideas that would help
-- More content for thin moods and occasions (`shaban`, `grateful`, `angry`)
+- More content for thin moods and occasions (`shaban`, `ayyam_bid`, `mon_thu`)
 - Multi-monitor support (currently renders for the primary screen)
-- Better text contrast over bright photo backgrounds
+- A review of the mood tags in `sources/` by someone with knowledge of tafsir and hadith
 - A dark title bar for the Set Mood window on Windows 10
 
 ## Pull requests
 Keep each PR to one change. Include a preview image if you touch the layout, and run
 `python tools/check_content.py` before pushing.
+
+## Releasing
+1. Raise `VERSION` in `engine.py` and commit.
+2. Push a tag with the same number, for example `v1.2.0`. GitHub builds the Windows installer and
+   puts it in a draft release.
+3. Attach the two promo videos to the draft (the README links to them in the latest release), check
+   the notes, and publish.

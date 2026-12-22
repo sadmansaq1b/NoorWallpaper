@@ -3,5 +3,7 @@
   "text_side": "right",
   "backgrounds_dir": "backgrounds",
   "check_interval_minutes": 10,
-  "mood_resets_daily": true
+  "mood_resets_daily": true,
+  "photo_follows_mood": true,
+  "soften_photos": true
 }

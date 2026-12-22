@@ -1,0 +1,40 @@
+# PyInstaller recipe for the Windows app. Run it through tools/build_windows.py.
+import json
+import re
+from pathlib import Path
+
+from PyInstaller.utils.hooks import copy_metadata
+from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+                                                 VarFileInfo, VarStruct, VSVersionInfo)
+
+ROOT = Path(SPECPATH).parent
+version = re.search(r'^VERSION = "(.+?)"', (ROOT / "engine.py").read_text(encoding="utf-8"), re.M)[1]
+nums = tuple(int(n) for n in version.split(".")) + (0,)
+
+datas = [(str(ROOT / f), ".") for f in ("content.json", "library.json", "LICENSE", "NOTICE.md")]
+datas += [(str(ROOT / "fonts"), "fonts"), (str(ROOT / "packaging" / "noor.ico"), "packaging"),
+          (str(ROOT / "backgrounds" / "README.md"), "backgrounds")]
+# Only the public-domain photos listed in sources/photos.json. Anything else in backgrounds/
+# (the Pexels and Unsplash photos, your own) must not be redistributed.
+for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8")):
+    folder = "backgrounds" if p["mood"] == "general" else f"backgrounds/{p['mood']}"
+    src = ROOT / folder / p["file"]
+    if not src.exists():
+        raise SystemExit(f"missing {src}: run python get_backgrounds.py --moods")
+    datas.append((str(src), folder))
+for pkg in ("pillow", "hijridate", "uharfbuzz", "freetype-py"):  # carries their licences
+    datas += copy_metadata(pkg)
+
+info = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=nums, prodvers=nums),
+    kids=[StringFileInfo([StringTable("040904B0", [
+        StringStruct("ProductName", "Noor Wallpaper"), StringStruct("FileDescription", "Noor Wallpaper"),
+        StringStruct("FileVersion", version), StringStruct("ProductVersion", version),
+        StringStruct("OriginalFilename", "NoorWallpaper.exe")])]),
+        VarFileInfo([VarStruct("Translation", [1033, 1200])])])
+
+a = Analysis([str(ROOT / "packaging" / "app.py")], pathex=[str(ROOT)], datas=datas,
+             hiddenimports=["wallpaper_core"], excludes=["numpy", "unittest", "pydoc", "test"])
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="NoorWallpaper", console=False, upx=False,
+          icon=str(ROOT / "packaging" / "noor.ico"), version=info)
+COLLECT(exe, a.binaries, a.datas, name="NoorWallpaper", upx=False)

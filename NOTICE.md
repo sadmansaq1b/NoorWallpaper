@@ -1,6 +1,6 @@
 # Licences and sources
 
-Noor Wallpaper is made of three kinds of material, each under its own licence.
+Noor Wallpaper is made of four kinds of material, each under its own licence.
 
 ## 1. Source code: MIT
 All `.py`, `.pyw` and `.bat` files. See [LICENSE](LICENSE).
@@ -21,12 +21,35 @@ All `.py`, `.pyw` and `.bat` files. See [LICENSE](LICENSE).
 If you redistribute `quran.json` or `content.json`, credit the sources above and keep the
 same licence.
 
-## 3. Fonts: SIL Open Font License 1.1
+## 3. The large library: unmodified texts from QuranEnc and HadeethEnc
+`library.json` is **not** under CC BY-SA. It holds published texts that may be shared as long as
+they are not changed and the source is credited:
+- **Meanings of the Qur'an:** [QuranEnc.com](https://quranenc.com), English translation by
+  Rowwad Translation Center (version 1.0.22), and Saheeh International, Noor International Center
+  (version 1.1.2) for passages where the Rowwad text has footnote numbers inside it. Each entry
+  names its translation in `by`.
+- **Hadith:** [HadeethEnc.com](https://hadeethenc.com), English, retrieved on 22 December 2026. The text
+  is the published title of each hadith. The number after "HadeethEnc" opens its page:
+  `https://hadeethenc.com/en/browse/hadith/NUMBER`, with the full narration, grade and explanation.
+- **Arabic text:** the same `quran.json` as above.
+
+If you reuse `library.json`: don't change, add to or cut the texts, credit the publisher and the
+source, keep the version numbers, and update to the latest version. Report mistakes in a
+translation to those sites. Which passages were picked, and which moods they are tagged with, is
+this project's own choice and not theirs.
+
+## 4. Fonts: SIL Open Font License 1.1
 In `fonts/`, each with its licence file alongside:
 - Amiri and Amiri Quran: Khaled Hosny (`OFL-Amiri.txt`)
 - Cormorant Garamond: Christian Thalmann (`OFL-cormorant-garamond.txt`)
 - Inter: Rasmus Andersson (`OFL-inter.txt`)
 
 ## Photos
-No photos are included. See [backgrounds/README.md](backgrounds/README.md) for the set the
-author uses and links to the photographers.
+No photos are included in the repo. The Windows installer includes the public-domain (CC0) photos
+listed in [backgrounds/README.md](backgrounds/README.md), with links to the photographers. That file
+also credits the other photos the download script fetches.
+
+## Software in the installer
+The Windows installer also contains Python (PSF licence), Tcl/Tk, Pillow, hijridate, uharfbuzz with
+HarfBuzz, and freetype-py with FreeType. The licences of the Python packages are in the app folder,
+under `_internal`, in the folders ending in `.dist-info`. Built with PyInstaller and Inno Setup.

@@ -1,24 +1,33 @@
-"""Download the author's background photos into the backgrounds folder.
+"""Download background photos into the backgrounds folder.
 
-The photos are not bundled with Noor Wallpaper: Pexels and Unsplash don't allow them to be
-redistributed as a wallpaper pack. This script fetches each one from the photographer's
-original listing instead, on your own PC. Credits are in backgrounds/README.md.
+Two sets:
+  - Mood photos: public-domain (CC0) photos from Wikimedia Commons, a few for each mood, saved
+    in backgrounds/<mood>/, and some mosques for any day, in backgrounds/. The list is sources/photos.json.
+  - The author's mosque photos from Pexels and Unsplash. Those sites don't allow their photos to
+    be redistributed as a wallpaper pack, so each one is fetched from its original listing.
+
+Credits are in backgrounds/README.md.
 
     python get_backgrounds.py            # download any that are missing
+    python get_backgrounds.py --moods    # only the mood photos
     python get_backgrounds.py --dest DIR # download somewhere else
 
 Only this script uses the network. The wallpaper engine itself never does.
 """
 import argparse
+import concurrent.futures as cf
+import json
 import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 WIDTH = 2560  # plenty for 1440p screens; keeps the daily render fast
-UA = "NoorWallpaper/1.0 (+https://github.com/sadmansaq1b/NoorWallpaper)"
+UA = "Mozilla/5.0 (compatible; background photo downloader)"
 
 # (file name, Pexels photo id, photographer)
 PEXELS = [
@@ -59,12 +68,54 @@ def fetch(url: str, dest: Path) -> None:
     tmp.replace(dest)
 
 
+def commons_url(title: str) -> str:
+    """1920 px wide copy: one of Wikimedia's standard sizes, so it is served from cache."""
+    return "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(title) + "?width=1920"
+
+
+def fetch_mood_photo(p: dict, dest: Path) -> str:
+    out = (dest if p["mood"] == "general" else dest / p["mood"]) / p["file"]
+    if out.exists():
+        return "there"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    for wait in (3, 10, None):
+        try:
+            fetch(commons_url(p["title"]), out)
+            return "saved"
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or wait is None:  # 429: asked to slow down
+                return f"FAILED ({e})"
+            asked = e.headers.get("Retry-After", "")
+            time.sleep(min(60, int(asked) + 1) if asked.isdigit() else wait)
+        except Exception as e:
+            return f"FAILED ({e})"
+
+
+def mood_photos(dest: Path) -> int:
+    photos = json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8"))
+    print(f"{len(photos)} public-domain photos from Wikimedia Commons")
+    results = []
+    with cf.ThreadPoolExecutor(2) as ex:  # two at a time is what Wikimedia asks for
+        for p, res in zip(photos, ex.map(lambda p: fetch_mood_photo(p, dest), photos)):
+            results.append(res)
+            if res != "there":
+                print(f"  {p['mood']}: {p['file']}  {res}")
+    failed = sum(r.startswith("FAILED") for r in results)
+    print(f"  {results.count('saved')} downloaded, {results.count('there')} already there, {failed} failed.\n")
+    return failed
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dest", type=Path, default=ROOT / "backgrounds")
     ap.add_argument("--no-browser", action="store_true", help="don't open Unsplash pages")
+    ap.add_argument("--moods", action="store_true", help="only the mood photos from Wikimedia Commons")
     args = ap.parse_args()
     args.dest.mkdir(parents=True, exist_ok=True)
+
+    mood_failed = mood_photos(args.dest)
+    if args.moods:
+        return 1 if mood_failed else 0
 
     got = skipped = failed = 0
     for i, (name, pid, who) in enumerate(PEXELS, 1):
@@ -94,7 +145,7 @@ def main() -> int:
             if not args.no_browser:
                 webbrowser.open(page)
     print("\nThe engine uses the new photos from the next check, or run: python engine.py -once")
-    return 1 if failed else 0
+    return 1 if failed or mood_failed else 0
 
 
 if __name__ == "__main__":

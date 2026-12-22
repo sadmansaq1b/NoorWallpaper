@@ -15,10 +15,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt
-      - name: Content is built from quran.json and every glyph renders
+      - name: Arabic matches quran.json, every glyph renders, everything fits
         run: python tools/check_content.py
       - name: Code compiles
-        run: python -m py_compile engine.py wallpaper_core.py build_content.py mood.pyw get_backgrounds.py
+        run: python -m py_compile engine.py wallpaper_core.py build_content.py mood.pyw get_backgrounds.py packaging/app.py tools/build_library.py tools/build_windows.py
       - name: Render previews for key dates
         run: |
           python engine.py -preview 2026-11-27 anxious

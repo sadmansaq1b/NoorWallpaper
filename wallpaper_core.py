@@ -9,10 +9,11 @@ import datetime as dt
 import json
 import math
 import random
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent
 FONTS = ROOT / "fonts"
@@ -74,16 +75,27 @@ def occasions_for(day: dt.date, hijri) -> list[str]:
 
 
 # ── content selection ────────────────────────────────────────────────
-def load_content(path: Path = ROOT / "content.json"):
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_content(path: Path = ROOT / "content.json", library: Path = ROOT / "library.json"):
+    """The hand-written content.json plus the large library.json (if it is there)."""
+    content = json.loads(path.read_text(encoding="utf-8"))
+    if library.exists():
+        lib = json.loads(library.read_text(encoding="utf-8"))
+        content = {k: content[k] + lib[k] for k in ("ayat", "hadith")}
+    return content
 
 
-def _pick(pool, seed):
-    return random.Random(seed).choice(pool) if pool else None
+def _pick(pool, seed, seen=()):
+    """Seeded choice that prefers items not in `seen` (ids, oldest first). Once the
+    whole pool has been seen, it picks from the half shown longest ago."""
+    fresh = [x for x in pool if x["id"] not in set(seen)]
+    if not fresh:
+        last = {i: n for n, i in enumerate(seen)}
+        fresh = sorted(pool, key=lambda x: last[x["id"]])[:max(1, len(pool) // 2)]
+    return random.Random(seed).choice(fresh)
 
 
-def _pool(items, tag):
-    return [x for x in items if tag in x["tags"]]
+def _pool(items, tag, resting=()):
+    return [x for x in items if tag in x["tags"] and x["id"] not in resting]
 
 
 @dataclass
@@ -94,21 +106,30 @@ class Selection:
     mood: str | None = None
     ayah_reason: str = "general"
     hadith_reason: str = "general"
+    label: str | None = None  # occasion or mood line under the date
 
 
-def select(content, day: dt.date, hijri, mood: str | None, shuffle: int = 0) -> Selection:
+def _mood_line(mood):
+    return "for when you worry about rizq" if mood == "rizq" else f"for when you feel {mood}"
+
+
+def select(content, day: dt.date, hijri, mood: str | None, shuffle: int = 0,
+           seen=()) -> Selection:
     occ = occasions_for(day, hijri)
     # weak occasions (whole-month labels) never override a mood
     strong = [o for o in occ if o not in ("sacred_month", "muharram", "rajab", "shaban", "shawwal", "mon_thu")]
     base = f"{day.isoformat()}|{shuffle}"
+    # Some occasions have only a few texts (one ayah for every Monday and Thursday), so
+    # those rest for about a month once shown and the next tag takes over.
+    resting = set(seen[-60:])  # 30 days x ayah + hadith
 
     # ayah: strong occasion > mood > weak occasion > general
     ayah_tags = strong + ([mood] if mood else []) + [o for o in occ if o not in strong] + ["general"]
     ayah_reason, ayah = "general", None
     for t in ayah_tags:
-        p = _pool(content["ayat"], t)
+        p = _pool(content["ayat"], t, resting if t in occ else ())
         if p:
-            ayah, ayah_reason = _pick(p, f"{base}|a|{t}"), t
+            ayah, ayah_reason = _pick(p, f"{base}|a|{t}", seen), t
             break
 
     # hadith: mood > another strong occasion > the ayah's occasion > weak occasion > general
@@ -118,11 +139,13 @@ def select(content, day: dt.date, hijri, mood: str | None, shuffle: int = 0) -> 
                    + ([ayah_reason] if ayah_reason in occ else []) + weak + ["general"])
     hadith_reason, hadith = "general", None
     for t in hadith_tags:
-        p = _pool(content["hadith"], t)
+        p = _pool(content["hadith"], t, resting if t in occ else ())
         if p:
-            hadith, hadith_reason = _pick(p, f"{base}|h|{t}"), t
+            hadith, hadith_reason = _pick(p, f"{base}|h|{t}", seen), t
             break
-    return Selection(ayah, hadith, occ, mood, ayah_reason, hadith_reason)
+    shown = strong or ([] if mood else occ)
+    label = OCCASION_LABELS[shown[0]] if shown else _mood_line(mood) if mood else None
+    return Selection(ayah, hadith, occ, mood, ayah_reason, hadith_reason, label)
 
 
 # ── fonts & text helpers ─────────────────────────────────────────────
@@ -194,10 +217,26 @@ def arfont(name: str, size: int) -> ArabicFont:
     return _ar_cache[(name, size)]
 
 
+def _unmarked(s):
+    """ā -> a, ḥ -> h. Used for measuring: the marks have no width of their own."""
+    if s.isascii():
+        return s
+    return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))
+
+
+def draw_latin(draw, layer, xy, s, f, fill):
+    """The Latin fonts have no ready-made ā ī ū ḥ, only separate marks. HarfBuzz puts the
+    marks in place, so lines with such letters go through it; the rest use Pillow."""
+    if _unmarked(s) == s:
+        draw.text(xy, s, font=f, fill=fill)
+    else:
+        arfont(Path(f.path).name, f.size).draw(layer, *xy, s, fill)
+
+
 def text_w(draw, s, f, tracking=0):
     if isinstance(f, ArabicFont):
         return f.width(s)
-    return draw.textlength(s, font=f) + tracking * max(len(s) - 1, 0)
+    return draw.textlength(_unmarked(s), font=f) + tracking * max(len(s) - 1, 0)
 
 
 def wrap(draw, text, f, max_w):
@@ -276,25 +315,73 @@ def generated_background(size, seed):
     return img.convert("RGB"), accent
 
 
-def photo_background(path: Path, size, text_side="right"):
+# How a photo is softened for a mood: the photo should answer the feeling, not mirror it.
+#   glow      0-1, how much of a blurred copy is mixed in (takes the hard edges off)
+#   contrast  below 1 is gentler
+#   colour    above 1 is richer, so pastels survive the shading
+#   tint      a colour the light leans towards, and how far (0-1)
+#   shade     darkness (0-255) laid over the whole photo; less feels lighter
+FINISH = {
+    "anxious":     dict(glow=0.55, contrast=0.88, colour=1.30, tint=((255, 226, 208), 0.10), shade=8),   # held, warm, quiet
+    "sad":         dict(glow=0.45, contrast=0.92, colour=1.20, tint=((255, 220, 182), 0.13), shade=10),  # warm light
+    "lonely":      dict(glow=0.35, contrast=0.94, colour=1.20, tint=((255, 212, 168), 0.10), shade=8),   # a lamp left on
+    "overwhelmed": dict(glow=0.55, contrast=0.86, colour=1.20, tint=((248, 236, 226), 0.08), shade=10),  # empty and still
+    "angry":       dict(glow=0.30, contrast=0.90, colour=1.10, tint=((200, 228, 230), 0.12), shade=20),  # cool water
+    "grateful":    dict(glow=0.22, contrast=0.96, colour=1.05, tint=((255, 226, 190), 0.06), shade=30),
+    "hopeful":     dict(glow=0.22, contrast=0.98, colour=1.05, tint=((255, 220, 176), 0.06), shade=30),
+}
+PLAIN = dict(glow=0, contrast=1, colour=1, tint=None, shade=70)
+
+
+def soften(im: Image.Image, glow, contrast, colour, tint) -> Image.Image:
+    W, H = im.size
+    if glow:
+        small = im.resize((W // 8, H // 8), Image.BOX).filter(ImageFilter.GaussianBlur(H / 8 / 60))
+        im = Image.blend(im, small.resize((W, H), Image.BICUBIC), glow)
+    if contrast != 1:
+        im = ImageEnhance.Contrast(im).enhance(contrast)
+    if colour != 1:
+        im = ImageEnhance.Color(im).enhance(colour)
+    if tint:
+        hue, amount = tint
+        im = Image.blend(im, ImageChops.multiply(im, Image.new("RGB", im.size, hue)), min(1, amount * 4))
+        im = Image.blend(im, Image.new("RGB", im.size, hue), amount * 0.35)
+    return im
+
+
+COLUMN_MAX = 44  # how bright (0-255) a photo may stay behind the text
+COLUMN_MIN_SHADE = 125  # 0-255, the least shade behind the text, so every photo feels the same
+
+
+def photo_background(path: Path, size, text_side="right", finish=PLAIN):
     W, H = size
     im = Image.open(path).convert("RGB")
     s = max(W / im.width, H / im.height)
     im = im.resize((math.ceil(im.width * s), math.ceil(im.height * s)), Image.LANCZOS)
     l, t = (im.width - W) // 2, (im.height - H) // 2
-    im = im.crop((l, t, l + W, t + H)).convert("RGBA")
-    # darken toward the text side for legibility
-    shade = Image.new("L", (256, 1))
+    im = im.crop((l, t, l + W, t + H))
+    im = soften(im, finish["glow"], finish["contrast"], finish["colour"], finish["tint"])
+    im = im.convert("RGB")
+    im = Image.blend(im, Image.new("RGB", size), finish["shade"] / 255)
+
+    # One even shade centred on the text column. Bright photos get as much as they need to
+    # bring the column down to COLUMN_MAX; dark ones still get COLUMN_MIN_SHADE.
+    centre = 0.70 if text_side == "right" else 0.30
+    col = im.crop((int(W * (centre - 0.2)), int(H * 0.08), int(W * (centre + 0.2)), int(H * 0.92)))
+    levels = sorted(col.convert("L").resize((40, 40), Image.BOX).getdata())
+    bright = levels[int(len(levels) * 0.9)]
+    alpha = max(COLUMN_MIN_SHADE, 255 * (1 - COLUMN_MAX / max(bright, 1)))
+    soft = Image.new("L", (256, 1))
     for x in range(256):
-        u = x / 255 if text_side == "right" else 1 - x / 255
-        shade.putpixel((x, 0), int(70 + 130 * max(0, (u - 0.3) / 0.7) ** 1.2))
-    mask = shade.resize(size)
-    im.alpha_composite(Image.merge("RGBA", (*[Image.new("L", size, 0)] * 3, mask)))
-    return im.convert("RGB"), (222, 190, 130)
+        inward = centre - x / 255 if text_side == "right" else x / 255 - centre
+        away = min(1, max(0.0, inward - 0.20) / 0.48)  # full from the screen edge past the text, then fades out
+        soft.putpixel((x, 0), int(alpha * (1 - away ** 2 * (3 - 2 * away))))
+    im.paste((0, 0, 0), (0, 0), soft.resize(size, Image.BICUBIC))
+    return im, (222, 190, 130)
 
 
 # ── layout / render ──────────────────────────────────────────────────
-WHITE, SOFT, MUTED = (244, 240, 230), (214, 208, 196), (150, 146, 138)
+WHITE, SOFT, MUTED = (244, 240, 230), (214, 208, 196), (200, 195, 184)
 
 
 def _ornament(draw, cx, cy, w, accent, s):
@@ -306,25 +393,10 @@ def _ornament(draw, cx, cy, w, accent, s):
         draw.polygon(pts, outline=accent + (220,))
 
 
-def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
-                     content=None, hijri_offset=-1, shuffle=0, background: Path | None = None,
-                     text_side="right") -> tuple[Image.Image, Selection]:
-    content = content or load_content()
-    hijri = to_hijri(day, hijri_offset)
-    sel = select(content, day, hijri, mood, shuffle)
+def fit_text(d, sel: Selection, size):
+    """Wrap the texts and find the largest scale at which the whole column fits."""
     W, H = size
-
-    if background:
-        bg, accent = photo_background(background, size, text_side)
-    else:
-        bg, accent = generated_background(size, seed=day.isoformat())
-    img = bg.convert("RGBA")
-    over = Image.new("RGBA", size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(over)
-
     col_w = int(W * 0.36)
-    cx = int(W * 0.70) if text_side == "right" else int(W * 0.30)
-
     for scale in (1.0, 0.92, 0.85, 0.78, 0.72, 0.66, 0.6):
         u = H / 1080 * scale
         f_lab = font("Inter-SemiBold.ttf", round(15 * u))
@@ -333,8 +405,6 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
         f_mean = font("CormorantGaramond-MediumItalic.ttf", round(31 * u))
         f_had = font("CormorantGaramond-Medium.ttf", round(27 * u))
         f_ref = font("Inter-Regular.ttf", round(13 * u))
-        f_sym = arfont("Amiri-Regular.ttf", round(27 * u))
-        trk = 2.6 * u
 
         ar_lines = wrap(d, sel.ayah["arabic"], f_ar, col_w)
         mean_lines = wrap(d, "“" + sel.ayah["meaning"] + "”", f_mean, col_w * 0.92)
@@ -346,6 +416,35 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
                  + f_ref.size * 1.8 + len(had_lines) * lh_had + gap * 0.5 + f_ref.size)
         if total <= H * 0.82:
             break
+    return u, total, (f_lab, f_lab2, f_ar, f_mean, f_had, f_ref), (ar_lines, mean_lines, had_lines), (lh_ar, lh_mean, lh_had)
+
+
+def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
+                     content=None, hijri_offset=-1, shuffle=0, background: Path | None = None,
+                     text_side="right", seen=(), soft=True) -> tuple[Image.Image, Selection]:
+    content = content or load_content()
+    hijri = to_hijri(day, hijri_offset)
+    sel = select(content, day, hijri, mood, shuffle, seen)
+    W, H = size
+
+    if background:
+        bg, accent = photo_background(background, size, text_side,
+                                      FINISH.get(mood, PLAIN) if soft else PLAIN)
+    else:
+        bg, accent = generated_background(size, seed=day.isoformat())
+    img = bg.convert("RGBA")
+    over = Image.new("RGBA", size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(over)
+
+    col_w = int(W * 0.36)
+    cx = int(W * 0.70) if text_side == "right" else int(W * 0.30)
+
+    u, total, fonts, lines, heights = fit_text(d, sel, size)
+    f_lab, f_lab2, f_ar, f_mean, f_had, f_ref = fonts
+    ar_lines, mean_lines, had_lines = lines
+    lh_ar, lh_mean, lh_had = heights
+    f_sym = arfont("Amiri-Regular.ttf", round(27 * u))
+    trk, gap = 2.6 * u, 34 * u
 
     y = (H - total) / 2
 
@@ -357,16 +456,15 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
             w = text_w(d, s, f, tracking=tracking)
             draw_tracked(d, (cx - w / 2, y), s, f, fill, tracking)
         else:
-            d.text((cx - text_w(d, s, f) / 2, y), s, font=f, fill=fill)
+            draw_latin(d, over, (cx - text_w(d, s, f) / 2, y), s, f, fill)
 
     hy, hm, hd = hijri
     weekday = day.strftime("%A").upper()
     centered(f"{weekday}  ·  {hd} {HIJRI_MONTHS[hm - 1].upper()} {hy}", f_lab, accent + (255,), trk)
     y += f_lab.size * 1.8
     sub = day.strftime("%d %B %Y").lstrip("0").upper()
-    tag = OCCASION_LABELS.get(sel.ayah_reason) or (f"for when you feel {sel.mood}" if sel.mood else None)
-    if tag:
-        sub += "  ·  " + tag.upper()
+    if sel.label:
+        sub += "  ·  " + sel.label.upper()
     centered(sub, f_lab2, MUTED + (255,), trk * 0.8)
     y += f_lab2.size * 1.6 + gap * 1.4
 
@@ -395,7 +493,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
             sw = text_w(d, "ﷺ", f_sym)
             x = cx - (sum(widths) + sw * (len(parts) - 1)) / 2
             for i, p in enumerate(parts):
-                d.text((x, y), p, font=f_had, fill=WHITE + (235,))
+                draw_latin(d, over, (x, y), p, f_had, WHITE + (235,))
                 x += widths[i]
                 if i < len(parts) - 1:
                     f_sym.draw(over, x, y - f_had.size * 0.30, "ﷺ", accent + (255,))

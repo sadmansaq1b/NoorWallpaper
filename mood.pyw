@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import ctypes
 import datetime as dt
+import os
 import queue
 import threading
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 
 import engine
@@ -45,8 +47,12 @@ class MoodApp:
         self.k = k = max(1.0, root.winfo_fpixels("1i") / 96)  # DPI scale
         root.title("Noor · Set Mood")
         root.configure(bg=BG)
+        try:
+            root.iconbitmap(default=str(ROOT / "packaging" / "noor.ico"))
+        except tk.TclError:
+            pass
         root.resizable(False, False)
-        W, H = int(420 * k), int(520 * k)
+        W, H = int(420 * k), int(566 * k)
         x = (root.winfo_screenwidth() - W) // 2
         y = (root.winfo_screenheight() - H) // 2
         root.geometry(f"{W}x{H}+{x}+{y}")
@@ -121,15 +127,22 @@ class MoodApp:
         sh = self._button(wrap, "↻  Shuffle today's picks", self.shuffle, fg=GOLD, outline=GOLD)
         sh.pack(fill="x", padx=int(4 * k))
 
+        row = tk.Frame(wrap, bg=BG)
+        row.pack(fill="x", pady=(int(8 * k), 0))
+        for i, (text, cmd) in enumerate((("New photo", self.new_photo), ("Copy text", self.copy_text),
+                                         ("Save image", self.save_image), ("Read more", self.read_more))):
+            row.columnconfigure(i, weight=1, uniform="a")
+            self._button(row, text, cmd, fg=MUTED, size=9, pad=6).grid(row=0, column=i, sticky="ew", padx=int(4 * k))
+
         self.status = tk.Label(wrap, text="", bg=BG, fg=MUTED, font=self.f(self.sans, 9))
         self.status.pack(side="bottom", pady=(int(8 * k), 0))
 
-    def _button(self, parent, text, cmd, selected=False, fg=TEXT, outline=None):
+    def _button(self, parent, text, cmd, selected=False, fg=TEXT, outline=None, size=10, pad=9):
         k = self.k
         border = GOLD if selected else (outline or "#1f3355")
         outer = tk.Frame(parent, bg=border, padx=1, pady=1)
         lbl = tk.Label(outer, text=text, bg=CARD, fg=GOLD if selected else fg, cursor="hand2",
-                       font=self.f(self.sans_bold if selected else self.sans, 10), pady=int(9 * k))
+                       font=self.f(self.sans_bold if selected else self.sans, size), pady=int(pad * k))
         lbl.pack(fill="both", expand=True)
 
         def enter(_):
@@ -159,6 +172,41 @@ class MoodApp:
         self.state["shuffle"] = int(self.state.get("shuffle", 0)) + 1
         self.state["mood_date"] = dt.date.today().isoformat()
         self._run("Shuffling today's picks…")
+
+    def new_photo(self):
+        self.state["photo"] = int(self.state.get("photo", 0)) + 1
+        self.state["mood_date"] = dt.date.today().isoformat()
+        self._run("Choosing another photo…")
+
+    def _say(self, msg, ok=True):
+        self.status.configure(text=msg, fg=GOLD if ok else "#e08a8a")
+
+    def _picks(self):
+        picks = engine.current_picks(engine.load_state(self.cfg))
+        if not picks:
+            self._say("Pick a mood or shuffle first", ok=False)
+        return picks
+
+    def copy_text(self):
+        if picks := self._picks():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(engine.picks_text(*picks))
+            self.root.update()
+            self._say("Copied the ayah and hadith")
+
+    def save_image(self):
+        try:
+            out = engine.save_copy()
+            self._say(f"Saved to saved\\{out.name}")
+            if engine.FROZEN:  # the folder is out of sight in the installed app, so show it
+                os.startfile(out.parent)
+        except OSError as e:
+            self._say(f"Couldn't save: {e.strerror}", ok=False)
+
+    def read_more(self):
+        if picks := self._picks():
+            for url in engine.source_urls(*picks):
+                webbrowser.open(url)
 
     def _run(self, msg):
         self.busy = True
@@ -192,5 +240,9 @@ class MoodApp:
             self.status.configure(text=f"Couldn't set wallpaper: {err}", fg="#e08a8a")
 
 
-if __name__ == "__main__":
+def main():
     MoodApp().root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,7 @@
 @echo off
-rem Downloads the author's background photos into the backgrounds folder.
-rem The photos come straight from Pexels (and Unsplash, opened in your browser).
+rem Downloads background photos into the backgrounds folder: one set per mood from
+rem Wikimedia Commons, and the author's mosque photos.
+rem The mosque photos come straight from Pexels (and Unsplash, opened in your browser).
 setlocal
 cd /d "%~dp0"
 

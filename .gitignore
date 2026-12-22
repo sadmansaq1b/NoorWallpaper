@@ -1,8 +1,11 @@
 # personal / runtime
 state.json
+saved/
 backgrounds/*
 !backgrounds/.gitkeep
 !backgrounds/README.md
 __pycache__/
 *.pyc
 *.tmp
+build/
+dist/
