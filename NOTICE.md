@@ -54,6 +54,9 @@ The installers also contain Python (PSF licence), Tcl/Tk, Pillow, hijridate, uha
 HarfBuzz, and freetype-py with FreeType. The licences of the Python packages are in the app folder,
 under `_internal`, in the folders ending in `.dist-info`. Built with PyInstaller, Inno Setup (Windows)
 and appimagetool (Linux). The Android app contains the Kotlin standard library (Apache 2.0) and none of the
-above. Its weather comes from [Open-Meteo.com](https://open-meteo.com) under
+above.
+
+## Weather
+The optional weather in the Windows and Android widgets comes from [Open-Meteo.com](https://open-meteo.com) under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Open-Meteo is free only for non-commercial use, so
 a version with ads or payment needs its own plan with them.

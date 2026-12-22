@@ -11,6 +11,7 @@ from .posix import Stopper, ask_to_stop, lock  # noqa: F401
 
 NEW_NAME_EACH_TIME = True  # most desktops only reload when the path changes
 HAS_INSTALLER = False
+HAS_WIDGET = False
 
 
 def _env() -> dict:
@@ -170,3 +171,7 @@ def set_autostart(on: bool, command: list[str]):
     if not entry.exists() or entry.read_text(encoding="utf-8") != text:
         entry.parent.mkdir(parents=True, exist_ok=True)
         entry.write_text(text, encoding="utf-8")
+
+
+def clock24() -> bool:
+    return True

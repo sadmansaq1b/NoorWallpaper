@@ -10,9 +10,9 @@ python packaging/smoke.py /usr/bin/noor-al-qalb shots
 # a real click on one of the moods
 export NOOR_DATA=/tmp/noor-click
 noor-al-qalb & sleep 7
-id=$(xdotool search --name 'Set Mood' | tail -1)
+id=$(xdotool search --name 'Noor al-Qalb' | tail -1)
 eval "$(xdotool getwindowgeometry --shell "$id")"
-xdotool mousemove $((X + WIDTH * 28 / 100)) $((Y + HEIGHT * 26 / 100)) click 1
+xdotool mousemove $((X + WIDTH * 30 / 100)) $((Y + HEIGHT * 68 / 100)) click 1
 sleep 9
 import -window root shots/after-click.png
 grep '"mood": "[a-z]' "$NOOR_DATA/state.json"  # stops here if the click did nothing

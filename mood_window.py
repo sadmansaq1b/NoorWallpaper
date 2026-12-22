@@ -1,4 +1,5 @@
-"""Noor al-Qalb: mood picker. Pick a mood (or shuffle), the wallpaper re-renders at once, window closes."""
+"""Noor al-Qalb: the window. Today (moods), Photos, Widget and Settings. Every change shows on the
+wallpaper at once. Plain Tk, with rounded shapes and icons drawn by Pillow."""
 from __future__ import annotations
 
 import datetime as dt
@@ -8,39 +9,49 @@ import threading
 import tkinter as tk
 import webbrowser
 from pathlib import Path
+from tkinter import filedialog
+
+from PIL import Image, ImageDraw, ImageOps, ImageTk
 
 import desktop
 import engine
+from icons import icon
 
 ROOT = Path(__file__).resolve().parent
 
-BG = "#0a1730"
-CARD = "#12233f"
-CARD_HOVER = "#1a3054"
+NIGHT = "#0d1729"
+SIDE = "#0a1220"
+CARD = "#17243c"
+HOVER = "#21314f"
+LINE = "#2a3b5c"
 GOLD = "#d8b670"
+GOLD_HOVER = "#e6c98a"
 TEXT = "#f4f0e6"
-MUTED = "#8f96a3"
+MUTED = "#9aa3b2"
+RED = "#e08a8a"
 
 LABELS = {
     "anxious": "Anxious", "sad": "Sad", "angry": "Angry", "lonely": "Lonely",
     "unmotivated": "Unmotivated", "overwhelmed": "Overwhelmed",
     "rizq": "Worried about rizq", "grateful": "Grateful", "hopeful": "Hopeful", "driven": "Driven",
 }
+FONTS = [ROOT / "fonts" / f for f in ("CormorantGaramond-Medium.ttf", "Inter-Regular.ttf", "Inter-SemiBold.ttf")]
+WIDTH, HEIGHT, SIDE_W, PAD = 960, 616, 176, 32
+INNER = WIDTH - SIDE_W - 2 * PAD  # 720
+REPO = "https://github.com/sadmansaq1b/noor-al-qalb"
 
 
-FONTS = [ROOT / "fonts" / f for f in ("CormorantGaramond-Medium.ttf", "CormorantGaramond-MediumItalic.ttf",
-                                      "Inter-Regular.ttf", "Inter-SemiBold.ttf")]
-
-
-class MoodApp:
+class App:
     def __init__(self):
         desktop.prepare()
         desktop.load_fonts(FONTS)  # for this process only, nothing is installed
         self.root = root = tk.Tk(className="noor-al-qalb")
         root.withdraw()
-        self.k = k = max(1.0, root.winfo_fpixels("1i") / 96)  # DPI scale
-        root.title("Noor · Set Mood")
-        root.configure(bg=BG)
+        # sizes are in 96 dpi pixels times k; a window that wouldn't fit the screen is made smaller
+        self.k = min(max(1.0, root.winfo_fpixels("1i") / 96), (root.winfo_screenheight() - 90) / HEIGHT,
+                     root.winfo_screenwidth() / WIDTH)
+        root.title("Noor al-Qalb")
+        root.configure(bg=NIGHT)
         try:
             if sys.platform == "win32":
                 root.iconbitmap(default=str(ROOT / "packaging" / "noor.ico"))
@@ -50,23 +61,40 @@ class MoodApp:
         except tk.TclError:
             pass
         root.resizable(False, False)
-        W, H = int(420 * k), int(566 * k)
-        x = (root.winfo_screenwidth() - W) // 2
-        y = (root.winfo_screenheight() - H) // 2
-        root.geometry(f"{W}x{H}+{x}+{y}")
+        W, H = self.px(WIDTH), self.px(HEIGHT)
+        root.geometry(f"{W}x{H}+{(root.winfo_screenwidth() - W) // 2}+{max(0, (root.winfo_screenheight() - H) // 2 - 20)}")
         root.bind("<Escape>", lambda e: root.destroy())
         from tkinter import font as tkfont
         fams = tkfont.families(root)
         self.serif = next((f for f in fams if f.startswith("Cormorant Garamond")), "Georgia")
         self.sans = "Inter" if "Inter" in fams else "Segoe UI"
-        self.sans_bold = "Inter SemiBold" if "Inter SemiBold" in fams else self.sans
+        self.bold = "Inter SemiBold" if "Inter SemiBold" in fams else self.sans
 
         self.cfg = engine.load_config()
-        self.state = engine.load_state(self.cfg)
         self.busy = False
-        self.buttons = []
+        self.images = {}  # drawn shapes and icons, by what they are
+        self.photos = {}  # small copies of photos, by file and time
         self.q: queue.Queue = queue.Queue()
-        self._build()
+        self.hide = None
+        self.turn = 0  # goes up with every page, so late work for an old one is dropped
+        self.weather_asked = None
+
+        side = tk.Frame(root, bg=SIDE, width=self.px(SIDE_W), height=H)
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        logo = Image.open(ROOT / "packaging" / "noor.png").convert("RGBA").resize((self.px(64),) * 2, Image.LANCZOS)
+        self.logo = ImageTk.PhotoImage(Image.alpha_composite(Image.new("RGBA", logo.size, SIDE), logo).convert("RGB"))
+        tk.Label(side, image=self.logo, bg=SIDE).pack(pady=(self.px(24), self.px(4)))
+        self.label(side, "Noor", 26, font=self.serif, bg=SIDE).pack(pady=(0, self.px(22)))
+        self.nav = tk.Frame(side, bg=SIDE)
+        self.nav.pack()
+        self.main = tk.Frame(root, bg=NIGHT, width=W - self.px(SIDE_W), height=H)
+        self.main.pack(side="left", fill="both", expand=True)
+        self.main.pack_propagate(False)
+        self.status = self.label(self.main, "", 13, MUTED)
+        self.status.pack(side="bottom", pady=(0, self.px(12)))
+        self.body = None
+        self.go("today")
         root.deiconify()
         root.update_idletasks()
         desktop.style_window(root)
@@ -74,163 +102,584 @@ class MoodApp:
         root.attributes("-topmost", True)
         root.after(300, lambda: root.attributes("-topmost", False))
         root.focus_force()
+        root.after(100, self._poll)
 
-    # fonts in points; Tk scales them by DPI itself
-    def f(self, family, size, weight="normal", slant="roman"):
-        if sys.platform == "darwin":  # a Mac has 72 points to the inch where the others have 96
-            size = round(size * 4 / 3)
-        return (family, size, weight, slant) if slant != "roman" else (family, size, weight)
+    # ── small parts ──
+    def px(self, n) -> int:
+        return round(n * self.k)
 
-    def _build(self):
-        r, k = self.root, self.k
-        pad = int(26 * k)
-        wrap = tk.Frame(r, bg=BG)
-        wrap.pack(fill="both", expand=True, padx=pad, pady=(int(22 * k), int(14 * k)))
+    def font(self, size, family=None):
+        return (family or self.sans, -self.px(size))  # negative: in pixels, the same on every system
 
+    def label(self, parent, text, size, fg=TEXT, font=None, bg=NIGHT, **kw):
+        return tk.Label(parent, text=text, bg=bg, fg=fg, font=self.font(size, font), bd=0, padx=0, pady=0, **kw)
+
+    def _round(self, im, radius, behind):
+        mask = Image.new("L", (im.width * 3, im.height * 3))
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, im.width * 3 - 1, im.height * 3 - 1], self.px(radius) * 3, fill=255)
+        return Image.composite(im, Image.new("RGB", im.size, behind), mask.resize(im.size, Image.BOX))
+
+    def shape(self, w, h, fill, outline=None, behind=NIGHT, radius=12, pic=None, pic_colour=None):
+        """A rounded box, w by h real pixels, perhaps with an icon at its left or, with radius
+        "tab", in its middle."""
+        key = (w, h, fill, outline, behind, radius, pic, pic_colour)
+        if key not in self.images:
+            im = Image.new("RGB", (w * 3, h * 3), behind)
+            ImageDraw.Draw(im).rounded_rectangle([0, 0, w * 3 - 1, h * 3 - 1], self.px(radius) * 3, fill=fill,
+                                                 outline=outline, width=self.px(1) * 3 if outline else 0)
+            im = im.resize((w, h), Image.LANCZOS)
+            if pic:
+                p = icon(pic, self.px(20), *([Image.new("RGB", (1, 1), pic_colour).getpixel((0, 0))] * 2 if pic_colour else []))
+                im.paste(p, (self.px(14), (h - p.height) // 2), p)
+            self.images[key] = ImageTk.PhotoImage(im)
+        return self.images[key]
+
+    def button(self, parent, text, cmd, w, h=40, pic=None, on=False, size=14, behind=NIGHT, fill=CARD, fg=TEXT, left=False,
+               radius=12):
+        """A rounded button w by h; gold when it is on."""
+        W, H = self.px(w), self.px(h)
+        fg = NIGHT if on else fg
+        look = [self.shape(W, H, c, None, behind, radius, pic, NIGHT if on else None)
+                for c in ((GOLD, GOLD_HOVER) if on else (fill, HOVER))]
+        b = tk.Label(parent, image=look[0], text=text, compound="center", bg=behind, fg=fg, cursor="hand2", bd=0, padx=0, pady=0,
+                     font=self.font(size, self.bold if on else self.sans))
+        if left or pic:  # the words next to the icon, not in the middle of the button
+            b.configure(text="")
+            word = tk.Label(b, text=text, bg=GOLD if on else fill, fg=fg, font=b.cget("font"), cursor="hand2", bd=0, padx=0, pady=0)
+            word.place(x=self.px(44 if pic else 14), rely=0.5, anchor="w")
+        else:
+            word = None
+
+        def paint(i):
+            b.configure(image=look[i])
+            if word:
+                word.configure(bg=((GOLD, GOLD_HOVER) if on else (fill, HOVER))[i])
+        for part in filter(None, (b, word)):
+            part.bind("<Enter>", lambda e: self.busy or paint(1))
+            part.bind("<Leave>", lambda e: paint(0))
+            part.bind("<Button-1>", lambda e: self.busy or cmd())
+        return b
+
+    def segments(self, parent, options: dict, now, done, w, behind=NIGHT):
+        """A few choices side by side, one of them gold."""
+        f = tk.Frame(parent, bg=behind)
+        each = (w - 6 * (len(options) - 1)) / len(options)
+        for i, (key, name) in enumerate(options.items()):
+            self.button(f, name, lambda k=key: k == now or done(k), each, 34, on=key == now, size=13, behind=behind,
+                        fill=CARD if behind == NIGHT else LINE, radius=10).grid(row=0, column=i, padx=(0 if i == 0 else self.px(6), 0))
+        return f
+
+    def switch(self, parent, on, cmd, behind=CARD):
+        w, h = self.px(44), self.px(24)
+        key = ("switch", on, behind)
+        if key not in self.images:
+            im = Image.new("RGB", (w * 3, h * 3), behind)
+            d = ImageDraw.Draw(im)
+            d.rounded_rectangle([0, 0, w * 3 - 1, h * 3 - 1], h * 1.5, fill=GOLD if on else LINE)
+            r, x = h * 1.15, (w * 3 - h * 1.5) if on else h * 1.5
+            d.ellipse([x - r, h * 1.5 - r, x + r, h * 1.5 + r], fill=NIGHT if on else MUTED)
+            self.images[key] = ImageTk.PhotoImage(im.resize((w, h), Image.LANCZOS))
+        b = tk.Label(parent, image=self.images[key], bg=behind, cursor="hand2", bd=0)
+        b.bind("<Button-1>", lambda e: self.busy or cmd())
+        return b
+
+    def card(self, parent, w, h):
+        """A box to put rows in."""
+        f = tk.Frame(parent, bg=NIGHT, width=self.px(w), height=self.px(h))
+        f.pack_propagate(False)
+        tk.Label(f, image=self.shape(self.px(w), self.px(h), CARD, radius=16), bg=NIGHT, bd=0).place(x=0, y=0)
+        return f
+
+    def small(self, path: Path, w, h, radius=14, behind=NIGHT, over=None):
+        """A photo cut to w by h real pixels."""
+        key = (str(path), path.stat().st_mtime_ns, w, h)
+        if over is None and key in self.photos:
+            return self.photos[key]
+        with Image.open(path) as im:
+            im.draft("RGB", (w * 2, h * 2))  # a big photo is read at a smaller size, which is much faster
+            im = ImageOps.fit(im.convert("RGB"), (w, h), Image.BILINEAR if im.width > w * 4 else Image.LANCZOS)
+        if over:
+            over(im)
+        out = ImageTk.PhotoImage(self._round(im, radius, behind))
+        if over is None:
+            self.photos[key] = out
+        return out
+
+    # ── pages ──
+    def go(self, name):
+        self.page = name
+        self.turn += 1
+        self.cfg = engine.load_config()
+        self.state = engine.load_state(self.cfg)
+        for w in self.nav.winfo_children():
+            w.destroy()
+        for key, word in (("today", "Today"), ("photos", "Photos"), *([("widget", "Widget")] if desktop.HAS_WIDGET else []),
+                          ("settings", "Settings")):
+            here = key == name
+            self.button(self.nav, word, lambda k=key: self.go(k), SIDE_W - 28, 42, pic=key, behind=SIDE,
+                        fill=CARD if here else SIDE, fg=TEXT if here else MUTED).pack(pady=self.px(3))
+        old = self.body
+        self.body = tk.Frame(self.main, bg=NIGHT, width=self.px(INNER), height=self.px(HEIGHT - 28 - 36))
+        self.body.pack_propagate(False)
+        getattr(self, f"_{name}")(self.body)
+        self.body.place(x=self.px(PAD), y=self.px(28))  # drawn before the old one goes, so nothing flashes
+        self.root.update_idletasks()
+        if old:
+            old.destroy()
+
+    def again(self):
+        self.go(self.page)
+
+    def title(self, page, text, about):
+        self.label(page, text, 32, font=self.serif).pack(anchor="w")
+        self.label(page, about, 13, MUTED).pack(anchor="w", pady=(self.px(2), self.px(18)))
+
+    def section(self, page, text, top=0):
+        self.label(page, text, 13, GOLD, self.bold).pack(anchor="w", pady=(self.px(top), self.px(8)))
+
+    def _today(self, page):
+        import wallpaper_core as core
+        hy, hm, hd = core.to_hijri(dt.date.today(), int(self.cfg["hijri_offset"]))
+        self.title(page, "How is your heart today?", f"{dt.date.today():%A}  ·  {hd} {core.HIJRI_MONTHS[hm - 1]} {hy}")
+        top = tk.Frame(page, bg=NIGHT)
+        top.pack(fill="x")
+        w, h = 480, 270
+        image = engine.current_image() or next(iter(engine.list_backgrounds(self.cfg)), None)
+        pic = tk.Label(top, bg=NIGHT, bd=0)
         try:
-            import wallpaper_core as core
-            hy, hm, hd = core.to_hijri(dt.date.today(), int(self.cfg["hijri_offset"]))
-            date_line = f"{dt.date.today():%A}  ·  {hd} {core.HIJRI_MONTHS[hm - 1]} {hy}"
-        except Exception:
-            date_line = f"{dt.date.today():%A, %d %B %Y}"
+            pic.configure(image=self.small(image, self.px(w), self.px(h), 18))
+        except (OSError, AttributeError):  # none yet, or being written this moment
+            pic.configure(image=self.shape(self.px(w), self.px(h), CARD, radius=18))
+        pic.pack(side="left")
+        side = tk.Frame(top, bg=NIGHT)
+        side.pack(side="right", fill="y")
+        for i, (text, name, cmd) in enumerate((("Shuffle", "shuffle", self.shuffle), ("New photo", "photos", self.new_photo),
+                                               ("Copy text", "copy", self.copy_text), ("Save image", "save", self.save_image),
+                                               ("Read more", "read", self.read_more))):
+            self.button(side, text, cmd, INNER - w - 20, 46, pic=name, on=i == 0).pack(pady=(0 if i == 0 else self.px(10), 0))
+        grid = tk.Frame(page, bg=NIGHT)
+        grid.pack(anchor="w", pady=(self.px(20), 0))
+        each = (INNER - 30) / 4
+        for i, (m, name) in enumerate([*LABELS.items(), (None, "No mood")]):
+            on = self.state["mood"] == m
+            wide = m is None
+            self.button(grid, name, lambda m=m: self.pick(m), each * 2 + 10 if wide else each, 42, on=on,
+                        fg=MUTED if wide else TEXT).grid(row=i // 4, column=i % 4, columnspan=2 if wide else 1,
+                                                         padx=(0 if i % 4 == 0 else self.px(10), 0), pady=(0, self.px(10)))
 
-        tk.Label(wrap, text="N O O R", bg=BG, fg=GOLD, font=self.f(self.sans_bold, 9)).pack()
-        tk.Label(wrap, text="How is your heart today?", bg=BG, fg=TEXT,
-                 font=self.f(self.serif, 21)).pack(pady=(int(4 * k), 0))
-        tk.Label(wrap, text=date_line, bg=BG, fg=MUTED, font=self.f(self.sans, 9)).pack(pady=(int(2 * k), int(16 * k)))
+    def _photos(self, page):
+        self.title(page, "Your photos", "Add your own backgrounds. Noor keeps a copy, and your originals aren't changed.")
+        row = tk.Frame(page, bg=NIGHT)
+        row.pack(fill="x")
+        self.button(row, "Add photos", self.add_photos, 160, 40, pic="add", on=True).pack(side="left")
+        self.segments(row, {"both": "Both", "mine": "My photos", "noor": "Noor's photos"}, self.cfg["photos"],
+                      self.choose_source, 390).pack(side="right")
+        self.label(row, "Use", 13, MUTED).pack(side="right", padx=self.px(12))
+        mine = engine.my_photos(self.cfg)
+        if not mine:
+            self.label(page, "You haven't added any photos yet.", 14, MUTED).pack(pady=(self.px(150), 0))
+            return
+        self.label(page, "Click a photo to use it now, keep it for one mood, or remove it.", 13, MUTED).pack(side="bottom")
+        view = tk.Canvas(page, bg=NIGHT, highlightthickness=0, bd=0)
+        view.pack(fill="both", expand=True, pady=(self.px(18), self.px(10)))
+        w, h, gap = (INNER - 36) / 4, 100, 12
+        W, H = self.px(w), self.px(h)
+        rows = (len(mine) + 3) // 4
+        view.configure(scrollregion=(0, 0, self.px(INNER), self.px(rows * (h + gap))))
 
-        grid = tk.Frame(wrap, bg=BG)
-        grid.pack(fill="x")
-        grid.columnconfigure(0, weight=1, uniform="c")
-        grid.columnconfigure(1, weight=1, uniform="c")
-        moods = list(LABELS)
-        for i, m in enumerate(moods):
-            b = self._button(grid, LABELS[m], lambda m=m: self.pick(m), selected=self.state["mood"] == m)
-            b.grid(row=i // 2, column=i % 2, sticky="ew", padx=int(4 * k), pady=int(4 * k))
-        none = self._button(grid, "No mood", lambda: self.pick(None), selected=self.state["mood"] is None,
-                            fg=MUTED)
-        none.grid(row=len(moods) // 2, column=0, columnspan=2, sticky="ew", padx=int(4 * k), pady=int(4 * k))
+        def wheel(e):
+            if rows > 3:
+                view.yview_scroll(-1 if getattr(e, "delta", 0) > 0 or e.num == 4 else 1, "units")
+        view.configure(yscrollincrement=self.px(40))
+        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            view.bind(ev, wheel)
+        turn = self.turn
 
-        tk.Frame(wrap, bg="#24375a", height=1).pack(fill="x", pady=(int(12 * k), int(12 * k)), padx=int(40 * k))
-        sh = self._button(wrap, "↻  Shuffle today's picks", self.shuffle, fg=GOLD, outline=GOLD)
-        sh.pack(fill="x", padx=int(4 * k))
+        def one(i):  # a few milliseconds each, so the window opens at once with many photos too
+            if turn != self.turn or i >= len(mine):
+                return
+            p = mine[i]
+            x, y = self.px((i % 4) * (w + gap)), self.px((i // 4) * (h + gap))
+            try:
+                im = self.small(p, W, H)
+            except Exception:  # not a picture after all, or gone
+                im = self.shape(W, H, CARD, radius=14)
+            tag = f"photo{i}"
+            view.create_image(x, y, image=im, anchor="nw", tags=tag)
+            if m := engine.mood_of(p):
+                view.create_image(x + self.px(8), y + H - self.px(8), anchor="sw", tags=tag,
+                                  image=self.shape(self.px(12 + 7.2 * len(LABELS[m])), self.px(22), NIGHT, behind=NIGHT, radius=0))
+                view.create_text(x + self.px(8 + 6 + 3.6 * len(LABELS[m])), y + H - self.px(19), text=LABELS[m], fill=TEXT,
+                                 font=self.font(11, self.bold), tags=tag)
+            view.tag_bind(tag, "<Button-1>", lambda e: self.busy or self.photo_menu(e, p))
+            view.tag_bind(tag, "<Enter>", lambda e: view.configure(cursor="hand2"))
+            view.tag_bind(tag, "<Leave>", lambda e: view.configure(cursor=""))
+            view.after(1, one, i + 1)
+        one(0)
 
-        row = tk.Frame(wrap, bg=BG)
-        row.pack(fill="x", pady=(int(8 * k), 0))
-        for i, (text, cmd) in enumerate((("New photo", self.new_photo), ("Copy text", self.copy_text),
-                                         ("Save image", self.save_image), ("Read more", self.read_more))):
-            row.columnconfigure(i, weight=1, uniform="a")
-            self._button(row, text, cmd, fg=MUTED, size=9, pad=6).grid(row=0, column=i, sticky="ew", padx=int(4 * k))
+    def _widget(self, page):
+        import weather
+        import widget
+        look = self.cfg["widget"]
+        self.title(page, "Time and weather", "On your desktop, behind your windows. Drag it anywhere. Double-click it to open Noor.")
+        top = tk.Frame(page, bg=NIGHT)
+        top.pack(fill="x")
+        w, h = 430, 242
+        now = weather.latest(look["city"]) if widget.shows_weather(look) else None
 
-        self.status = tk.Label(wrap, text="", bg=BG, fg=MUTED, font=self.f(self.sans, 9))
-        self.status.pack(side="bottom", pady=(int(8 * k), 0))
+        def over(im):
+            pic = widget.draw(look, dt.datetime.now(), int(self.cfg["hijri_offset"]), now, self.k * 1.0,
+                              waiting=self.weather_asked != "failed")
+            pic.thumbnail((im.width - 20, im.height - 20), Image.LANCZOS)
+            im.paste(pic, ((im.width - pic.width) // 2, (im.height - pic.height) // 2), pic)
+        back = engine.find_photo(self.cfg, self.state.get("bg")) or next(iter(engine.list_backgrounds(self.cfg)), None)
+        try:
+            self.stage = self.small(back, self.px(w), self.px(h), 18, over=over)
+        except (OSError, AttributeError):
+            im = Image.new("RGB", (self.px(w), self.px(h)), LINE)
+            over(im)
+            self.stage = ImageTk.PhotoImage(self._round(im, 18, NIGHT))
+        tk.Label(top, image=self.stage, bg=NIGHT, bd=0).pack(side="left")
 
-    def _button(self, parent, text, cmd, selected=False, fg=TEXT, outline=None, size=10, pad=9):
-        k = self.k
-        border = GOLD if selected else (outline or "#1f3355")
-        outer = tk.Frame(parent, bg=border, padx=1, pady=1)
-        lbl = tk.Label(outer, text=text, bg=CARD, fg=GOLD if selected else fg, cursor="hand2",
-                       font=self.f(self.sans_bold if selected else self.sans, size), pady=int(pad * k))
-        lbl.pack(fill="both", expand=True)
+        rows = self.card(top, INNER - w - 20, h)
+        rows.pack(side="right")
 
-        def enter(_):
-            if not self.busy:
-                lbl.configure(bg=CARD_HOVER)
+        def flip(key):
+            on = [k for k in ("time", "date", "hijri", "weather") if (widget.shows_weather(look) if k == "weather" else look[k])]
+            if key == "weather" and not look["city"]:
+                return self.ask_city()
+            if on == [key]:
+                return self.say("Keep at least one of these on")
+            self.look(**{key: key not in on})
+        items = [("Show on my desktop", look["on"], lambda: self.look(on=not look["on"])),
+                 ("Time", look["time"], lambda: flip("time")), ("Date", look["date"], lambda: flip("date")),
+                 ("Hijri date", look["hijri"], lambda: flip("hijri")),
+                 ("Weather", widget.shows_weather(look), lambda: flip("weather"))]
+        for i, (name, on, cmd) in enumerate(items):
+            y = self.px(28 + i * 46.5)
+            self.label(rows, name, 14, TEXT, self.bold if i == 0 else None, CARD).place(x=self.px(18), y=y, anchor="w")
+            self.switch(rows, on, cmd).place(x=self.px(INNER - w - 20 - 18), y=y, anchor="e")
+            if i:
+                tk.Frame(rows, bg=LINE).place(x=self.px(18), y=y - self.px(23), height=1, width=self.px(INNER - w - 56))
 
-        def leave(_):
-            lbl.configure(bg=CARD)
+        box = tk.Frame(page, bg=NIGHT)
+        box.pack(fill="x", pady=(self.px(16), 0))
+        col = (INNER - 20) / 2
 
-        def click(_):
-            if not self.busy:
-                cmd()
-        for w in (outer, lbl):
-            w.bind("<Enter>", enter)
-            w.bind("<Leave>", leave)
-            w.bind("<Button-1>", click)
-        self.buttons.append(lbl)
-        return outer
+        def pick(row, column, name, key, options):
+            f = tk.Frame(box, bg=NIGHT)
+            f.grid(row=row, column=column, sticky="w", padx=(0, self.px(20) if column == 0 else 0), pady=(0, self.px(12)))
+            self.label(f, name, 13, MUTED).pack(anchor="w", pady=(0, self.px(6)))
+            self.segments(f, options, look[key], lambda v: self.look(**{key: v}), col).pack()
+        pick(0, 0, "Back", "back", {"clear": "Clear", "glass": "Glass", "solid": "Solid"})
+        pick(0, 1, "Text", "colour", {"cream": "Cream", "gold": "Gold", "white": "White"})
+        pick(1, 0, "Size", "size", {"s": "Small", "m": "Medium", "l": "Large"})
+        if widget.shows_weather(look):
+            f = tk.Frame(box, bg=NIGHT)
+            f.grid(row=1, column=1, sticky="w", pady=(0, self.px(12)))
+            self.label(f, "City and degrees", 13, MUTED).pack(anchor="w", pady=(0, self.px(6)))
+            line = tk.Frame(f, bg=NIGHT)
+            line.pack()
+            name = look["city"]["name"]
+            self.button(line, name if len(name) < 24 else name[:22] + "…", self.ask_city, col - 126, 34, size=13, radius=10).pack(side="left")
+            self.segments(line, {False: "°C", True: "°F"}, look["fahrenheit"], lambda v: self.look(fahrenheit=v), 120).pack(side="left", padx=(self.px(6), 0))
+        credit = self.label(page, "Weather data by Open-Meteo.com. It is off until you choose a city. Then Noor asks for that city's "
+                            "weather about once an hour,\nand uses the internet for nothing else.", 11, MUTED, justify="left", cursor="hand2")
+        credit.pack(anchor="w")
+        credit.bind("<Button-1>", lambda e: webbrowser.open(weather.SITE))
+        if widget.shows_weather(look) and now is None and self.weather_asked != "failed":
+            self.fetch_weather(look["city"])
+
+    def _settings(self, page):
+        import wallpaper_core as core
+        self.title(page, "Settings", f"Noor al-Qalb {engine.VERSION}")
+        cfg, today = self.cfg, dt.date.today()
+
+        def hijri(o):
+            _, m, d = core.to_hijri(today, o)
+            return f"{d} {core.HIJRI_MONTHS[m - 1]}"
+        offsets = sorted({-2, -1, 0, 1} | {int(cfg["hijri_offset"])})
+        rows = [
+            ("Each day", "By turns: an ayah one day, a hadith the next",
+             ("show", {"turns": "By turns", "ayah": "Ayah", "hadith": "Hadith", "both": "Both"})),
+            ("Short texts only", "Easier to read at a glance", ("long_texts", None)),
+            ("Text on the", "Your icons stay clear on the other side", ("text_side", {"left": "Left", "right": "Right"})),
+            ("Today's Hijri date", f"{hijri(-1)} in Bangladesh, {hijri(0)} in Saudi Arabia",
+             ("hijri_offset", {o: hijri(o) for o in offsets})),
+            ("Photos follow my mood", "Soft light for anxious, warm sun for sad", ("photo_follows_mood", None)),
+            ("Soften photos", "A gentler finish for tender moods", ("soften_photos", None)),
+        ]
+        each = 58
+        box = self.card(page, INNER, each * len(rows) + 8)
+        box.pack()
+        for i, (name, about, (key, options)) in enumerate(rows):
+            y = 4 + each * i
+            self.label(box, name, 14, bg=CARD).place(x=self.px(20), y=self.px(y + 20), anchor="w")
+            self.label(box, about, 12, MUTED, bg=CARD).place(x=self.px(20), y=self.px(y + 40), anchor="w")
+            if options:
+                w = {"show": 340, "text_side": 180, "hijri_offset": 94 * len(options)}[key]
+                part = self.segments(box, options, cfg[key], lambda v, k=key: self.setting(**{k: v}), w, CARD)
+            else:
+                on = bool(cfg[key]) != (key == "long_texts")
+                part = self.switch(box, on, lambda k=key: self.setting(**{k: not self.cfg[k]}))
+            part.place(x=self.px(INNER - 20), y=self.px(y + each / 2), anchor="e")
+            if i:
+                tk.Frame(box, bg=LINE).place(x=self.px(20), y=self.px(y), height=1, width=self.px(INNER - 40))
+        links = tk.Frame(page, bg=NIGHT)
+        links.pack(anchor="w", pady=(self.px(16), 0))
+        for i, (name, to) in enumerate((("My folder", None), ("Source code", REPO), ("QuranEnc.com", "https://quranenc.com"),
+                                        ("HadeethEnc.com", "https://hadeethenc.com"))):
+            self.button(links, name, (lambda t=to: webbrowser.open(t)) if to else lambda: desktop.open_folder(engine.HOME),
+                        (INNER - 30) / 4, 38, size=13, fg=MUTED).pack(side="left", padx=(0 if i == 0 else self.px(10), 0))
+        self.label(page, "Free and open source. No ads, no accounts, no tracking.", 12, MUTED).pack(pady=(self.px(14), 0))
 
     # ── actions ──
+    def say(self, msg, ok=True, stay=False):
+        if self.hide:
+            self.root.after_cancel(self.hide)
+            self.hide = None
+        self.status.configure(text=msg, fg=GOLD if ok else RED)
+        if not stay:
+            self.hide = self.root.after(5000 if ok else 9000, lambda: self.status.configure(text=""))
+
+    def work(self, job, done):
+        """Run job() beside the window, then done(result or the error) in it."""
+        def run():
+            try:
+                self.q.put((done, job(), None))
+            except Exception as e:  # keep the window open and show what went wrong
+                engine.setup_logging()
+                engine.log.warning("window: %s: %s", type(e).__name__, e, exc_info=not isinstance(e, OSError))
+                self.q.put((done, None, e))
+        threading.Thread(target=run, daemon=True).start()
+
+    def _poll(self):
+        try:
+            while True:
+                done, result, error = self.q.get_nowait()
+                done(result, error)
+        except queue.Empty:
+            pass
+        self.root.after(80, self._poll)
+
+    def redraw(self, msg, finished="Done. Your wallpaper is set."):
+        """Draw and set the wallpaper with the state and settings as they are now."""
+        self.busy = True
+        self.root.configure(cursor="watch")
+        self.say(msg, stay=True)
+
+        def done(_, error):
+            self.busy = False
+            self.root.configure(cursor="")
+            self.again()
+            self.say(f"Couldn't set the wallpaper: {error}" if error else finished, ok=not error)
+        self.work(lambda: engine.apply(force=True), done)
+
+    def change(self, msg, **new):
+        self.state = engine.load_state(self.cfg)  # the engine may have started a new day meanwhile
+        self.state.update(new)
+        engine.save_state(self.state)
+        self.redraw(msg)
+
     def pick(self, mood):
-        self.state["mood"] = mood
-        self.state["mood_date"] = dt.date.today().isoformat()
-        self._run(f"Setting wallpaper for “{LABELS.get(mood, 'no mood')}”…")
+        self.change(f"Setting a wallpaper for “{LABELS[mood]}”…" if mood else "Setting a wallpaper…", mood=mood)
 
     def shuffle(self):
-        self.state["shuffle"] = int(self.state.get("shuffle", 0)) + 1
-        self.state["mood_date"] = dt.date.today().isoformat()
-        self._run("Shuffling today's picks…")
+        self.change("Shuffling today's picks…", shuffle=int(engine.load_state(self.cfg)["shuffle"]) + 1)
 
     def new_photo(self):
-        self.state["photo"] = int(self.state.get("photo", 0)) + 1
-        self.state["mood_date"] = dt.date.today().isoformat()
-        self._run("Choosing another photo…")
+        self.change("Choosing another photo…", photo=int(engine.load_state(self.cfg)["photo"]) + 1, bg_for=None)
 
-    def _say(self, msg, ok=True):
-        self.status.configure(text=msg, fg=GOLD if ok else "#e08a8a")
+    def setting(self, **new):
+        self.cfg = engine.change_config(**new)
+        self.redraw("Updating your wallpaper…")
 
     def _picks(self):
         picks = engine.current_picks(engine.load_state(self.cfg))
         if not picks:
-            self._say("Pick a mood or shuffle first", ok=False)
+            self.say("Pick a mood or shuffle first", ok=False)
         return picks
 
     def copy_text(self):
         if picks := self._picks():
             self.root.clipboard_clear()
-            self.root.clipboard_append(engine.picks_text(*picks))
+            self.root.clipboard_append(engine.picks_text(picks))
             self.root.update()
-            self._say("Copied the ayah and hadith")
+            self.say("Copied")
 
     def save_image(self):
         try:
             out = engine.save_copy()
-            self._say(f"Saved as {out.name}")
+            self.say(f"Saved as {out.name}")
             if engine.FROZEN:  # the folder is out of sight in the installed app, so show it
                 desktop.open_folder(out.parent)
         except OSError as e:
-            self._say(f"Couldn't save: {e.strerror}", ok=False)
+            self.say(f"Couldn't save: {e.strerror}", ok=False)
 
     def read_more(self):
         if picks := self._picks():
-            for url in engine.source_urls(*picks):
+            pages = [u for u in map(engine.source_url, picks) if u]
+            for url in pages:
                 webbrowser.open(url)
+            if not pages:
+                self.say("There is no page about this one")
 
-    def _run(self, msg):
-        self.busy = True
-        for b in self.buttons:
-            b.configure(cursor="watch")
-        self.status.configure(text=msg, fg=GOLD)
-        engine.save_state(self.state)
+    # photos
+    def choose_source(self, which):
+        if which == "mine" and not engine.my_photos(self.cfg):
+            return self.say("Add a photo first")
+        st = engine.load_state(self.cfg)
+        st["bg_for"] = None
+        engine.save_state(st)
+        self.setting(photos=which)
 
-        def work():
-            try:
-                engine.apply(force=True)
-                self.q.put(None)
-            except Exception as e:  # keep the window open and show what went wrong
-                engine.log.exception("mood render failed")
-                self.q.put(e)
-        threading.Thread(target=work, daemon=True).start()
-        self.root.after(100, self._poll)
-
-    def _poll(self):
-        try:
-            err = self.q.get_nowait()
-        except queue.Empty:
-            self.root.after(100, self._poll)
+    def add_photos(self):
+        files = filedialog.askopenfilenames(parent=self.root, title="Add photos", filetypes=[
+            ("Photos", "*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff"), ("All files", "*")])
+        if not files:
             return
-        if err is None:
-            self.root.destroy()
-        else:
+        self.busy = True
+        self.say("Adding your photo…" if len(files) == 1 else f"Adding {len(files)} photos…", stay=True)
+
+        def job():
+            added, error = 0, None
+            for f in files:
+                try:
+                    engine.add_photo(self.cfg, Path(f))
+                    added += 1
+                except ValueError as e:  # no room for more
+                    error = str(e)
+                    break
+                except Exception as e:
+                    engine.setup_logging()
+                    engine.log.warning("could not add a photo: %s", e)
+                    error = f"{Path(f).name} isn't a photo Noor can read"
+            return added, error
+
+        def done(result, crash):
             self.busy = False
-            for b in self.buttons:
-                b.configure(cursor="hand2")
-            self.status.configure(text=f"Couldn't set wallpaper: {err}", fg="#e08a8a")
+            added, error = result or (0, str(crash))
+            self.again()
+            if not error:
+                self.say("Added. Click it to use it now." if added == 1 else f"Added {added} photos. Click one to use it now.")
+            else:
+                self.say((f"Added {added}, but not all: " if added else "Couldn't add it: ") + error, ok=False)
+        self.work(job, done)
+
+    def photo_menu(self, event, p):
+        look = dict(tearoff=0, bg=CARD, fg=TEXT, activebackground=GOLD, activeforeground=NIGHT, bd=0, relief="flat",
+                    selectcolor=GOLD, font=self.font(13))
+        menu, moods = tk.Menu(self.root, **look), tk.Menu(self.root, **look)
+        now = tk.StringVar(value=engine.mood_of(p) or "")
+        for key, name in (("", "Any day and mood"), *LABELS.items()):
+            moods.add_radiobutton(label=name, variable=now, value=key, command=lambda k=key: self.keep_for(p, k or None))
+        menu.add_command(label="Use it now", command=lambda: self.use_photo(p))
+        menu.add_cascade(label="Show it for", menu=moods)
+        menu.add_command(label="Remove", command=lambda: self.remove_photo(p))
+        menu.tk_popup(event.x_root, event.y_root)
+
+    def use_photo(self, p):
+        st = engine.load_state(self.cfg)
+        engine.use_photo(self.cfg, st, p, dt.date.today())
+        engine.save_state(st)
+        self.redraw("Setting your photo…")
+
+    def keep_for(self, p, mood):
+        try:
+            to = engine.move_photo(self.cfg, p, mood)
+        except (OSError, ValueError) as e:
+            return self.say(f"Couldn't move it: {e}", ok=False)
+        st = engine.load_state(self.cfg)
+        if st.get("bg") == engine._name(self.cfg, p):
+            st["bg"] = engine._name(self.cfg, to)
+            engine.save_state(st)
+        self.again()
+        self.say(f"It will come up when you pick {LABELS[mood]}" if mood else "It can come up on any day")
+
+    def remove_photo(self, p):
+        try:
+            copy = engine.remove_photo(self.cfg, p)
+        except OSError as e:
+            return self.say(f"Couldn't remove it: {e.strerror}", ok=False)
+        if self.cfg["photos"] == "mine" and not engine.my_photos(self.cfg):
+            engine.change_config(photos="both")
+        self.again()
+        self.say("Removed. Your original is still where it was." if copy else "Moved to “removed photos” in your Noor folder")
+
+    # widget
+    def look(self, **new):
+        self.cfg = engine.change_config(widget=new)
+        self.again()
+        try:
+            engine.start_widget(self.cfg)
+        except Exception as e:
+            engine.setup_logging()
+            engine.log.exception("could not start the widget")
+            self.say(f"Couldn't start the widget: {e}", ok=False)
+
+    def fetch_weather(self, city):
+        import weather
+        if self.weather_asked == city["place"]:
+            return
+        self.weather_asked = city["place"]
+
+        def done(_, error):
+            self.weather_asked = "failed" if error else None
+            if error:
+                self.say("Couldn't get the weather. It will try again.", ok=False)
+            if self.page == "widget":
+                self.again()
+        self.work(lambda: weather.refresh(city), done)
+
+    def ask_city(self):
+        """In place of the Widget page: a name to search for, then the places with that name."""
+        import weather
+        self.turn += 1
+        turn = self.turn
+        for w in self.body.winfo_children():
+            w.destroy()
+        page = self.body
+        self.title(page, "Which city?", "Its name is sent to Open-Meteo.com to find it. This computer's own location is never read.")
+        row = tk.Frame(page, bg=NIGHT)
+        row.pack(anchor="w")
+        box = tk.Label(row, image=self.shape(self.px(440), self.px(44), CARD, LINE), bg=NIGHT, bd=0)
+        box.pack(side="left")
+        name = tk.Entry(box, bg=CARD, fg=TEXT, insertbackground=GOLD, relief="flat", bd=0, highlightthickness=0, font=self.font(16))
+        name.place(x=self.px(16), rely=0.5, anchor="w", width=self.px(408))
+        found = tk.Frame(page, bg=NIGHT)
+
+        def choose(c):
+            self.weather_asked = None
+            self.look(city=c, weather=True)
+
+        def done(cities, error):
+            if turn != self.turn:
+                return
+            if error:
+                return self.say("Couldn't reach the weather service. Are you online?", ok=False)
+            if not cities:
+                return self.say(f"No city called {name.get().strip()}. Try its English name.", ok=False)
+            self.say("")
+            for w in found.winfo_children():
+                w.destroy()
+            for c in cities:
+                self.button(found, c["place"][:60], lambda c=c: choose(c), 440, 40, left=True).pack(pady=(0, self.px(8)))
+
+        def search(_=None):
+            text = name.get()
+            if text.strip():
+                self.say(f"Looking for {text.strip()}…", stay=True)
+                self.work(lambda: weather.search(text), done)
+        self.button(row, "Search", search, 110, 44, on=True).pack(side="left", padx=(self.px(10), 0))
+        self.button(row, "Cancel", self.again, 100, 44, fg=MUTED).pack(side="left", padx=(self.px(10), 0))
+        found.pack(anchor="w", pady=(self.px(18), 0))
+        name.bind("<Return>", search)
+        name.focus_set()
 
 
 def main():
     engine.start_in_background()
-    MoodApp().root.mainloop()
+    App().root.mainloop()
 
 
 if __name__ == "__main__":

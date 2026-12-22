@@ -10,7 +10,7 @@ ROOT = Path(SPECPATH).parent
 version = re.search(r'^VERSION = "(.+?)"', (ROOT / "engine.py").read_text(encoding="utf-8"), re.M)[1]
 
 datas = [(str(ROOT / f), ".") for f in ("content.json", "library.json", "LICENSE", "NOTICE.md")]
-datas += [(str(ROOT / "fonts"), "fonts"), (str(ROOT / "packaging" / ("noor.ico" if sys.platform == "win32" else "noor.png")), "packaging"),
+datas += [(str(ROOT / "fonts"), "fonts"), (str(ROOT / "packaging" / "noor.png"), "packaging"),
           (str(ROOT / "backgrounds" / "README.md"), "backgrounds")]
 # Only the public-domain photos listed in sources/photos.json. Anything else in backgrounds/
 # (the Pexels and Unsplash photos, your own) must not be redistributed.
@@ -20,6 +20,8 @@ for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8
     if not src.exists():
         raise SystemExit(f"missing {src}: run python get_backgrounds.py --moods")
     datas.append((str(src), folder))
+if sys.platform == "win32":
+    datas.append((str(ROOT / "packaging" / "noor.ico"), "packaging"))
 for pkg in ("pillow", "hijridate", "uharfbuzz", "freetype-py"):  # carries their licences
     datas += copy_metadata(pkg)
 
@@ -38,7 +40,7 @@ if sys.platform == "win32":
 
 icon = str(ROOT / "packaging" / ("noor.ico" if sys.platform == "win32" else "noor.png"))
 a = Analysis([str(ROOT / "packaging" / "app.py")], pathex=[str(ROOT)], datas=datas,
-             hiddenimports=["wallpaper_core"], excludes=["numpy", "unittest", "pydoc", "test"])
+             hiddenimports=["wallpaper_core", "widget", "weather", "icons"], excludes=["numpy", "unittest", "pydoc", "test"])
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="NoorWallpaper", console=False, upx=False,
           icon=icon, version=info)
 app = COLLECT(exe, a.binaries, a.datas, name="NoorWallpaper", upx=False)

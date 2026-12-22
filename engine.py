@@ -3,7 +3,8 @@
     pythonw engine.py                   run the background loop (used by the Startup shortcut)
     python  engine.py -once             render today's wallpaper, set it, exit
     python  engine.py -preview DATE MOOD  render a preview PNG into previews/ (MOOD may be "-")
-    python  engine.py -stop             ask a running engine to exit
+    python  engine.py -stop             ask a running engine, and the widget, to exit
+    pythonw engine.py -widget           the time and weather on the desktop (the engine starts it)
 
 Rendered wallpapers, log and lock are in the data folder: %LOCALAPPDATA%\\NoorWallpaper,
 ~/Library/Application Support/NoorWallpaper or ~/.local/share/NoorWallpaper.
@@ -41,12 +42,19 @@ LOG_PATH = DATA_DIR / "engine.log"
 LOCK_PATH = DATA_DIR / "engine.lock"
 
 MOODS = ["anxious", "sad", "angry", "lonely", "unmotivated", "overwhelmed",
-         "rizq", "grateful", "hopeful", "driven"]
+         "rizq", "grateful", "hopeful", "driven"]  # the same in wallpaper_core, which is slow to import
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 KEEP_FILES = 3
 HISTORY = 1500  # ids of ayat and ahadith already shown, so 1000+ entries come round before repeats
 
+SHOWS = ("turns", "ayah", "hadith", "both")  # turns: an ayah one day, a hadith the next
+SOURCES = ("both", "mine", "noor")
+MOST_PHOTOS = 200
+
 DEFAULT_CONFIG = {
+    "show": "turns",
+    "long_texts": False,
+    "photos": "both",
     "hijri_offset": -1,
     "text_side": "right",
     "backgrounds_dir": "backgrounds",
@@ -54,6 +62,10 @@ DEFAULT_CONFIG = {
     "mood_resets_daily": True,
     "photo_follows_mood": True,
     "soften_photos": True,
+}
+DEFAULT_WIDGET = {  # the time and weather on the desktop, see widget.py
+    "on": False, "time": True, "date": True, "hijri": True, "weather": False, "fahrenheit": False,
+    "back": "glass", "colour": "cream", "size": "m", "city": None, "place": None,
 }
 if not desktop.HAS_INSTALLER:
     DEFAULT_CONFIG["start_at_login"] = True
@@ -97,7 +109,22 @@ def load_config() -> dict:
                 (HOME / "backgrounds" / m).mkdir(parents=True, exist_ok=True)
     cfg = dict(DEFAULT_CONFIG)
     cfg.update(_read_json(CONFIG_PATH, {}))
+    if cfg["show"] not in SHOWS:
+        cfg["show"] = "turns"
+    if cfg["photos"] not in SOURCES:
+        cfg["photos"] = "both"
+    cfg["widget"] = {**DEFAULT_WIDGET, **(cfg.get("widget") or {})}
     return cfg
+
+
+def change_config(**new) -> dict:
+    """Change these settings in config.json and leave the rest of the file as it is."""
+    load_config()  # writes the file on the first run
+    old = _read_json(CONFIG_PATH, {})
+    if "widget" in new:
+        new["widget"] = {**(old.get("widget") or {}), **new["widget"]}
+    _write_json(CONFIG_PATH, {**old, **new})
+    return load_config()
 
 
 def load_state(cfg: dict | None = None, today: dt.date | None = None) -> dict:
@@ -137,32 +164,119 @@ def _images(d: Path) -> list[Path]:
     return sorted(p for p in d.iterdir() if p.suffix.lower() in IMAGE_EXTS and p.is_file()) if d.is_dir() else []
 
 
+def _own(cfg, p: Path) -> bool:
+    """Is it one of the user's photos? From source, where all photos share one folder, only those
+    added in the window count, whose names start with my-."""
+    return p.is_relative_to(backgrounds_dir(cfg)) if FROZEN else p.name.startswith("my-")
+
+
+def mood_of(p: Path) -> str | None:
+    return p.parent.name if p.parent.name in MOODS else None
+
+
+def my_photos(cfg) -> list[Path]:
+    """The user's photos, newest first."""
+    d = backgrounds_dir(cfg)
+    files = [p for sub in ("", *MOODS) for p in _images(d / sub) if _own(cfg, p)]
+    return sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)
+
+
 def list_backgrounds(cfg, mood: str | None = None) -> list[Path]:
-    """backgrounds/<mood>/ when that mood has photos, else the photos directly in
-    backgrounds/, else whatever is in any mood folder."""
+    """Noor's photos: backgrounds/<mood>/ when that mood has photos, else the ones directly in
+    backgrounds/, else whatever is in any mood folder. With them the user's own: those for any
+    mood and those for this one."""
     roots = background_roots(cfg)
-    if mood and cfg["photo_follows_mood"]:
-        files = [p for d in roots for p in _images(d / mood)]
-        if files:
-            return files
-    return [p for d in roots for p in _images(d)] or [p for d in roots for m in MOODS for p in _images(d / m)]
+    mood = mood if cfg["photo_follows_mood"] else None
+
+    def noors(sub):
+        return [p for d in roots for p in _images(d / sub) if not _own(cfg, p)]
+    noor = (noors(mood) if mood else []) or noors("") or [p for m in MOODS for p in noors(m)]
+    all_mine = sorted(my_photos(cfg))
+    mine = [p for p in all_mine if mood_of(p) in (None, mood)]
+    if cfg["photos"] == "noor":
+        return noor or mine
+    if cfg["photos"] == "mine":
+        return mine or all_mine or noor
+    return noor + mine or all_mine
+
+
+def add_photo(cfg, src: Path) -> Path:
+    """Copy a photo into the user's folder, upright and no bigger than a large screen needs."""
+    from PIL import Image, ImageOps
+    if len(my_photos(cfg)) >= MOST_PHOTOS:
+        raise ValueError(f"there is room for {MOST_PHOTOS} photos")
+    with Image.open(src) as im:
+        im = ImageOps.exif_transpose(im)
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            im = Image.alpha_composite(Image.new("RGBA", im.size, (13, 23, 41, 255)), im)
+        im = im.convert("RGB")
+        im.thumbnail((4096, 4096), Image.LANCZOS)
+        d = backgrounds_dir(cfg)
+        d.mkdir(parents=True, exist_ok=True)
+        n = time.time_ns() // 1_000_000
+        while (d / f"my-{n}.jpg").exists():
+            n += 1
+        tmp = d / f"my-{n}.tmp"
+        im.save(tmp, "JPEG", quality=92)
+    return tmp.replace(d / f"my-{n}.jpg")
+
+
+def move_photo(cfg, p: Path, mood: str | None) -> Path:
+    """Show it only for this mood, or for any with None."""
+    to = backgrounds_dir(cfg) / (mood or "") / p.name
+    if to == p:
+        return p
+    to.parent.mkdir(parents=True, exist_ok=True)
+    if to.exists():
+        raise ValueError("that mood already has a photo with this name")
+    return p.replace(to)
+
+
+def remove_photo(cfg, p: Path) -> bool:
+    """Delete the copy the window made. A photo that was put in the folder by hand may be the only
+    one, so it is moved to "removed photos" instead, and this returns False."""
+    if re.fullmatch(r"my-\d+\.jpg", p.name):
+        p.unlink()
+        return True
+    to = HOME / "removed photos" / p.name
+    to.parent.mkdir(parents=True, exist_ok=True)
+    while to.exists():
+        to = to.with_name("_" + to.name)
+    shutil.move(p, to)
+    return False
+
+
+def _name(cfg, p: Path) -> str:
+    return next(p.relative_to(r).as_posix() for r in background_roots(cfg) if p.is_relative_to(r))
+
+
+def _photo_turn(cfg, st, today) -> str:
+    mood = st.get("mood") if cfg["photo_follows_mood"] else None
+    return f"{today.isoformat()}|{mood or '-'}|{st.get('photo', 0)}"
+
+
+def find_photo(cfg, name: str | None) -> Path | None:
+    """The file of a photo named in state.json."""
+    return next((r / name for r in background_roots(cfg) if (r / name).is_file()), None) if name else None
+
+
+def use_photo(cfg, st, p: Path, today: dt.date):
+    """Use this photo until the day, the mood or the photo changes."""
+    st["bg"], st["bg_for"] = _name(cfg, p), _photo_turn(cfg, st, today)
 
 
 def choose_background(cfg, st, today: dt.date) -> Path | None:
     """One photo per day and mood, seeded, skipping the ones used most recently.
     Remembered in state (bg, bg_for), so a re-render keeps the same photo."""
-    mood = st.get("mood") if cfg["photo_follows_mood"] else None
-    files = list_backgrounds(cfg, mood)
-    if not files:
-        return None
+    want = _photo_turn(cfg, st, today)
+    if st.get("bg_for") == want and (same := find_photo(cfg, st.get("bg"))):
+        return same
     by_name = {}
-    for root in background_roots(cfg):
-        for p in files:
-            if p.is_relative_to(root):
-                by_name.setdefault(p.relative_to(root).as_posix(), p)
-    want = f"{today.isoformat()}|{mood or '-'}|{st.get('photo', 0)}"
-    if st.get("bg_for") == want and st.get("bg") in by_name:
-        return by_name[st["bg"]]
+    for p in list_backgrounds(cfg, st.get("mood")):
+        by_name.setdefault(_name(cfg, p), p)
+    if not by_name:
+        return None
     recent = st.get("recent_bg") or ([st["bg"]] if st.get("bg") else [])
     used = [n for n in recent if n in by_name][-(len(by_name) * 2 // 3):] if len(by_name) > 1 else []
     pick = random.Random(f"bg|{want}").choice([n for n in by_name if n not in used])
@@ -172,68 +286,82 @@ def choose_background(cfg, st, today: dt.date) -> Path | None:
 
 
 # ── what is on screen, and what was shown before ─────────────────────
-def picks_key(today, st) -> str:
-    return f"{today.isoformat()}|{st.get('mood') or '-'}|{st.get('shuffle', 0)}"
+def shows(cfg, st, today) -> str:
+    """"ayah", "hadith" or "both". With turns, a shuffle also swaps between ayah and hadith."""
+    if cfg["show"] != "turns":
+        return cfg["show"]
+    return "hadith" if (today.toordinal() + 1 + int(st.get("shuffle", 0))) % 2 else "ayah"
+
+
+def picks_key(cfg, today, st) -> str:
+    return (f"{today.isoformat()}|{st.get('mood') or '-'}|{st.get('shuffle', 0)}"
+            f"|{shows(cfg, st, today)}|{'long' if cfg['long_texts'] else 'short'}")
 
 
 def seen_before(st, key) -> list[str]:
     """Ids shown before `key`, oldest first. Rendering the same key again therefore
     gives the same ayah and hadith."""
     out = []
-    for k, ayah, hadith in st.get("history", []):
+    for k, *ids in st.get("history", []):
         if k == key:
             break
-        out += [ayah, hadith]
+        out += ids
     return out
 
 
 def remember(st, key, sel):
+    ids = [x["id"] for x in sel.shown]
     hist = st.get("history", [])
     if not any(h[0] == key for h in hist):
-        hist.append([key, sel.ayah["id"], sel.hadith["id"]])
+        hist.append([key, *ids])
     st["history"] = hist[-HISTORY:]
-    st["current"] = [sel.ayah["id"], sel.hadith["id"]]
+    st["current"] = ids
 
 
-def current_picks(st) -> tuple[dict, dict] | None:
-    """The ayah and hadith on the wallpaper right now."""
+def current_picks(st) -> list[dict]:
+    """The ayah, the hadith or both that are on the wallpaper right now."""
     import wallpaper_core as core
     content = core.load_content()
     by_id = {x["id"]: x for k in ("ayat", "hadith") for x in content[k]}
-    ids = st.get("current") or []
-    return tuple(by_id[i] for i in ids) if len(ids) == 2 and all(i in by_id for i in ids) else None
+    return [by_id[i] for i in st.get("current") or [] if i in by_id]
 
 
-def picks_text(ayah, hadith) -> str:
-    by = f", {ayah['by']}" if ayah.get("by") else ""
-    return (f"{ayah['arabic']}\n\n“{ayah['meaning']}”\n({ayah['ref']}{by})\n\n"
-            f"{hadith['text']}\n({hadith['ref']})\n")
+def picks_text(picks) -> str:
+    from wallpaper_core import quoted
+
+    def one(x):
+        if "arabic" not in x:
+            return f"{x['text']}\n({x['ref']})\n"
+        by = f", {x['by']}" if x.get("by") else ""
+        return f"{x['arabic']}\n\n{quoted(x['meaning'])}\n({x['ref']}{by})\n"
+    return "\n".join(one(x) for x in picks)
 
 
 SUNNAH = {"Sahih al-Bukhari": "bukhari", "Sahih Muslim": "muslim", "Jami' at-Tirmidhi": "tirmidhi",
           "Sunan Abi Dawud": "abudawud", "Sunan Ibn Majah": "ibnmajah", "Sunan an-Nasa'i": "nasai"}
 
 
-def source_urls(ayah, hadith) -> list[str]:
-    """Pages where the ayah and the hadith can be read in full, with explanation."""
-    s, a = re.search(r"(\d+):(\d+)", ayah["ref"]).groups()
-    key = "english_saheeh" if ayah.get("by") == "Saheeh International" else "english_rwwad"
-    urls = [f"https://quranenc.com/en/browse/{key}/{s}/{a}"]
-    if hadith["id"].startswith("he"):
-        urls.append(f"https://hadeethenc.com/en/browse/hadith/{hadith['id'][2:]}")
-    else:
-        m = re.match(r"(.+?) (\d+)", hadith["ref"])
-        if m and m[1] in SUNNAH:
-            urls.append(f"https://sunnah.com/{SUNNAH[m[1]]}:{m[2]}")
-    return urls
+def source_url(x) -> str | None:
+    """The page where this ayah or hadith can be read in full, with explanation."""
+    if "arabic" in x:
+        s, a = re.search(r"(\d+):(\d+)", x["ref"]).groups()
+        key = "english_saheeh" if x.get("by") == "Saheeh International" else "english_rwwad"
+        return f"https://quranenc.com/en/browse/{key}/{s}/{a}"
+    if x["id"].startswith("he"):
+        return f"https://hadeethenc.com/en/browse/hadith/{x['id'][2:]}"
+    m = re.match(r"(.+?) (\d+)", x["ref"])
+    return f"https://sunnah.com/{SUNNAH[m[1]]}:{m[2]}" if m and m[1] in SUNNAH else None
+
+
+def current_image() -> Path | None:
+    return max(DATA_DIR.glob("wallpaper_*.png"), default=None)
 
 
 def save_copy() -> Path:
     """Copy the current wallpaper into saved/, so it isn't cleaned up."""
-    files = sorted(DATA_DIR.glob("wallpaper_*.png"))
-    if not files:
+    src = current_image()
+    if not src:
         raise FileNotFoundError(2, "no wallpaper yet")
-    src = files[-1]
     out = HOME / "saved" / f"noor_{dt.datetime.now():%Y-%m-%d_%H%M%S}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, out)
@@ -241,8 +369,9 @@ def save_copy() -> Path:
 
 
 # ── render + set ─────────────────────────────────────────────────────
-def render_key(today, st, size) -> str:
-    return f"{today.isoformat()}|{st.get('mood') or '-'}|{st.get('shuffle', 0)}|{st.get('bg') or '-'}|{size[0]}x{size[1]}"
+def render_key(cfg, today, st, size) -> str:
+    return (f"{picks_key(cfg, today, st)}|{st.get('bg') or '-'}|{size[0]}x{size[1]}|{cfg['hijri_offset']}"
+            f"|{cfg['text_side']}|{'soft' if cfg['soften_photos'] else 'plain'}")
 
 
 def set_wallpaper(path: Path):
@@ -270,7 +399,7 @@ def apply(force: bool = False) -> bool:
     st = load_state(cfg, today)
     size = desktop.screen_size()
     bg = choose_background(cfg, st, today)
-    key = render_key(today, st, size)
+    key = render_key(cfg, today, st, size)
     stamp = f"_{dt.datetime.now():%H%M%S}" if desktop.NEW_NAME_EACH_TIME else ""
     out = DATA_DIR / f"wallpaper_{today.isoformat()}{stamp}.png"
     if not force and st.get("last_rendered") == key and any(DATA_DIR.glob(f"wallpaper_{today.isoformat()}*.png")):
@@ -278,10 +407,10 @@ def apply(force: bool = False) -> bool:
         return False
 
     t0 = time.perf_counter()
-    pkey = picks_key(today, st)
+    pkey = picks_key(cfg, today, st)
     opts = dict(hijri_offset=int(cfg["hijri_offset"]), shuffle=int(st["shuffle"]),
                 text_side=cfg["text_side"], seen=seen_before(st, pkey),
-                soft=bool(cfg["soften_photos"]))
+                soft=bool(cfg["soften_photos"]), what=shows(cfg, st, today), short=not cfg["long_texts"])
     try:
         img, sel = core.render_wallpaper(today, st["mood"], size, background=bg, **opts)
     except Exception:
@@ -304,10 +433,8 @@ def apply(force: bool = False) -> bool:
     st["last_rendered"] = key
     save_state(st)
     _cleanup_old()
-    log.info("set %s  mood=%s shuffle=%s bg=%s  ayah=%s (%s)  hadith=%s (%s)  %.1fs",
-             key, st["mood"], st["shuffle"], st["bg"] if bg else "generated",
-             sel.ayah["ref"], sel.ayah_reason, sel.hadith["ref"], sel.hadith_reason,
-             time.perf_counter() - t0)
+    log.info("set %s  %s  %s  (%s, %s)  %.1fs", key, sel.what, " + ".join(x["ref"] for x in sel.shown),
+             sel.ayah_reason, sel.hadith_reason, time.perf_counter() - t0)
     return True
 
 
@@ -337,6 +464,18 @@ def _command(*args) -> list[str]:
     if not FROZEN:
         return [sys.executable, str(ROOT / "engine.py"), *args]
     return [os.environ.get("APPIMAGE") or sys.executable, *args]
+
+
+def window_command() -> list[str]:
+    """How to open the Noor window."""
+    return _command() if FROZEN else [sys.executable, str(ROOT / "mood.pyw")]
+
+
+def start_widget(cfg=None):
+    """Make sure the time and weather are on the desktop, if they are turned on."""
+    if desktop.HAS_WIDGET and (cfg or load_config())["widget"]["on"]:
+        import widget
+        widget.start(cfg)
 
 
 def start_in_background():
@@ -399,6 +538,7 @@ def run_loop():
                 if apply():
                     _trim_memory()
                 last_full, last_day = now, today
+            start_widget()
         except Exception:
             log.exception("check failed")
             last_full = time.time()
@@ -416,14 +556,15 @@ def preview(date_s: str, mood: str | None):
     files = list_backgrounds(cfg, mood)
     bg = random.Random(f"bg|{day.isoformat()}").choice(files) if files else None
     img, sel = core.render_wallpaper(day, mood, desktop.screen_size(), hijri_offset=int(cfg["hijri_offset"]),
-                                     background=bg, text_side=cfg["text_side"], soft=bool(cfg["soften_photos"]))
+                                     background=bg, text_side=cfg["text_side"], soft=bool(cfg["soften_photos"]),
+                                     what=shows(cfg, {}, day), short=not cfg["long_texts"])
     out_dir = HOME / "previews"
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"preview_{day}_{mood or 'none'}.png"
     img.save(out)
     print(out)
     print("hijri:", core.to_hijri(day, int(cfg["hijri_offset"])), "occasions:", sel.occasions)
-    print("ayah:", sel.ayah["ref"], f"({sel.ayah_reason})", "| hadith:", sel.hadith["ref"], f"({sel.hadith_reason})")
+    print(sel.what + ":", " + ".join(x["ref"] for x in sel.shown), f"({sel.ayah_reason}, {sel.hadith_reason})")
 
 
 def main(argv):
@@ -433,7 +574,14 @@ def main(argv):
     if args and args[0] == "once":
         apply(force=True)
     elif args and args[0] == "stop":
-        return 0 if stop_running() else 1
+        ok = stop_running()
+        if desktop.HAS_WIDGET and (DATA_DIR / "widget.lock").exists():
+            import widget
+            ok = widget.stop() and ok
+        return 0 if ok else 1
+    elif args and args[0] == "widget":
+        import widget
+        widget.run()
     elif args and args[0] == "preview":
         if len(args) < 2:
             print("usage: engine.py -preview YYYY-MM-DD [MOOD|-]")

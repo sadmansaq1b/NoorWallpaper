@@ -84,6 +84,31 @@ def load_content(path: Path = ROOT / "content.json", library: Path = ROOT / "lib
     return content
 
 
+MOODS = ["anxious", "sad", "angry", "lonely", "unmotivated", "overwhelmed",
+         "rizq", "grateful", "hopeful", "driven"]
+
+
+def length(x) -> float:
+    """How long a text is to read: up to 1 looks good in large letters. As in the Android app's Picks.kt."""
+    if "arabic" not in x:
+        return len(x["text"]) / 110
+    letters = sum(unicodedata.category(c) != "Mn" for c in x["arabic"])
+    return max(letters / 80, len(x["meaning"]) / 110)
+
+
+def short_texts(content):
+    """Only the short texts, whole as they are. A mood with few of them also gets its next shortest."""
+    out = {}
+    for kind in ("ayat", "hadith"):
+        size = {x["id"]: length(x) for x in content[kind]}
+        keep = {i for i, n in size.items() if n <= 1}
+        for m in MOODS:
+            mine = sorted((x["id"] for x in content[kind] if m in x["tags"]), key=size.get)
+            keep |= {i for i in mine[:12] if size[i] <= 1.5}
+        out[kind] = [x for x in content[kind] if x["id"] in keep]
+    return out
+
+
 def _pick(pool, seed, seen=()):
     """Seeded choice that prefers items not in `seen` (ids, oldest first). Once the
     whole pool has been seen, it picks from the half shown longest ago."""
@@ -107,6 +132,11 @@ class Selection:
     ayah_reason: str = "general"
     hadith_reason: str = "general"
     label: str | None = None  # occasion or mood line under the date
+    what: str = "both"  # what to show of the two: "ayah", "hadith" or "both"
+
+    @property
+    def shown(self) -> list[dict]:
+        return {"ayah": [self.ayah], "hadith": [self.hadith]}.get(self.what, [self.ayah, self.hadith])
 
 
 def _mood_line(mood):
@@ -251,6 +281,25 @@ def wrap(draw, text, f, max_w):
     if cur:
         lines.append(cur)
     return lines
+
+
+def wrap_even(draw, text, f, max_w):
+    """As wrap, with lines of about the same length instead of one word left over."""
+    lines = wrap(draw, text, f, max_w)
+    lo, hi = max_w / 2, max_w
+    while len(lines) > 1 and hi - lo > max_w / 50:
+        mid = (lo + hi) / 2
+        tried = wrap(draw, text, f, mid)
+        if len(tried) == len(lines) and all(text_w(draw, ln, f) <= mid for ln in tried):
+            lines, hi = tried, mid
+        else:
+            lo = mid
+    return lines
+
+
+def quoted(meaning):
+    """In quotation marks, unless the translation has its own."""
+    return meaning if "“" in meaning else f"“{meaning}”"
 
 
 def draw_tracked(draw, xy, s, f, fill, tracking):
@@ -407,7 +456,7 @@ def fit_text(d, sel: Selection, size):
         f_ref = font("Inter-Regular.ttf", round(13 * u))
 
         ar_lines = wrap(d, sel.ayah["arabic"], f_ar, col_w)
-        mean_lines = wrap(d, "“" + sel.ayah["meaning"] + "”", f_mean, col_w * 0.92)
+        mean_lines = wrap(d, quoted(sel.ayah["meaning"]), f_mean, col_w * 0.92)
         had_lines = wrap(d, sel.hadith["text"], f_had, col_w * 0.92)
         lh_ar, lh_mean, lh_had = 2.1 * f_ar.size, 1.32 * f_mean.size, 1.36 * f_had.size
         gap = 34 * u
@@ -419,12 +468,33 @@ def fit_text(d, sel: Selection, size):
     return u, total, (f_lab, f_lab2, f_ar, f_mean, f_had, f_ref), (ar_lines, mean_lines, had_lines), (lh_ar, lh_mean, lh_had)
 
 
+def fit_one(d, sel: Selection, size):
+    """The same for a single ayah or hadith, which gets much larger letters."""
+    W, H = size
+    col_w = int(W * 0.38)
+    for scale in (1.0, 0.92, 0.85, 0.78, 0.72, 0.66, 0.6, 0.54, 0.48):
+        k = H / 1080
+        u = k * scale
+        f_ar = arfont("AmiriQuran.ttf", round(74 * u))
+        f_text = (font("CormorantGaramond-MediumItalic.ttf", round(40 * u)) if sel.what == "ayah"
+                  else font("CormorantGaramond-Medium.ttf", round(47 * u)))
+        ar = wrap_even(d, sel.ayah["arabic"], f_ar, col_w) if sel.what == "ayah" else []
+        text = wrap_even(d, quoted(sel.ayah["meaning"]) if ar else sel.hadith["text"], f_text, col_w * 0.94)
+        lh_ar, lh_text = 2.05 * f_ar.size, 1.3 * f_text.size
+        gap = 46 * u
+        total = 70 * k + (66 if ar else 88) * k + len(ar) * lh_ar + (gap if ar else 0) + len(text) * lh_text + gap * 1.1 + 17 * k
+        if total <= H * 0.8:
+            break
+    return k, total, f_ar, f_text, ar, text, lh_ar, lh_text, gap
+
+
 def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
                      content=None, hijri_offset=-1, shuffle=0, background: Path | None = None,
-                     text_side="right", seen=(), soft=True) -> tuple[Image.Image, Selection]:
+                     text_side="right", seen=(), soft=True, what="both", short=False) -> tuple[Image.Image, Selection]:
     content = content or load_content()
     hijri = to_hijri(day, hijri_offset)
-    sel = select(content, day, hijri, mood, shuffle, seen)
+    sel = select(short_texts(content) if short else content, day, hijri, mood, shuffle, seen)
+    sel.what = what
     W, H = size
 
     if background:
@@ -439,14 +509,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
     col_w = int(W * 0.36)
     cx = int(W * 0.70) if text_side == "right" else int(W * 0.30)
 
-    u, total, fonts, lines, heights = fit_text(d, sel, size)
-    f_lab, f_lab2, f_ar, f_mean, f_had, f_ref = fonts
-    ar_lines, mean_lines, had_lines = lines
-    lh_ar, lh_mean, lh_had = heights
-    f_sym = arfont("Amiri-Regular.ttf", round(27 * u))
-    trk, gap = 2.6 * u, 34 * u
-
-    y = (H - total) / 2
+    y = 0.0
 
     def centered(s, f, fill, tracking=0.0):
         nonlocal y
@@ -458,14 +521,62 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
         else:
             draw_latin(d, over, (cx - text_w(d, s, f) / 2, y), s, f, fill)
 
+    def hadith_line(ln, f, f_sym):
+        """ﷺ isn't in the Latin font: draw it with Amiri."""
+        if "ﷺ" not in ln:
+            return centered(ln, f, WHITE + (235,))
+        parts = ln.split("ﷺ")
+        widths = [text_w(d, p, f) for p in parts]
+        sw = text_w(d, "ﷺ", f_sym)
+        x = cx - (sum(widths) + sw * (len(parts) - 1)) / 2
+        for i, p in enumerate(parts):
+            draw_latin(d, over, (x, y), p, f, WHITE + (235,))
+            x += widths[i]
+            if i < len(parts) - 1:
+                f_sym.draw(over, x, y - f.size * 0.30, "ﷺ", accent + (255,))
+                x += sw
+
     hy, hm, hd = hijri
-    weekday = day.strftime("%A").upper()
-    centered(f"{weekday}  ·  {hd} {HIJRI_MONTHS[hm - 1].upper()} {hy}", f_lab, accent + (255,), trk)
-    y += f_lab.size * 1.8
-    sub = day.strftime("%d %B %Y").lstrip("0").upper()
+    line1 = f"{day.strftime('%A').upper()}  ·  {hd} {HIJRI_MONTHS[hm - 1].upper()} {hy}"
+    line2 = day.strftime("%d %B %Y").lstrip("0").upper()
     if sel.label:
-        sub += "  ·  " + sel.label.upper()
-    centered(sub, f_lab2, MUTED + (255,), trk * 0.8)
+        line2 += "  ·  " + sel.label.upper()
+
+    if sel.what != "both":
+        k, total, f_ar, f_text, ar_lines, lines, lh_ar, lh_text, gap = fit_one(d, sel, size)
+        f_lab, f_lab2 = font("Inter-SemiBold.ttf", round(18 * k)), font("Inter-Regular.ttf", round(16 * k))
+        y = (H - total) / 2
+        centered(line1, f_lab, accent + (255,), 2.8 * k)
+        y += 35 * k
+        centered(line2, f_lab2, MUTED + (255,), 2.1 * k)
+        y += 35 * k
+        _ornament(d, cx, y + 30 * k, col_w * 0.42, accent, int(7 * k))
+        y += (66 if ar_lines else 88) * k  # Arabic letters start lower in their line
+        for ln in ar_lines:
+            centered(ln, f_ar, WHITE + (255,))
+            y += lh_ar
+        if ar_lines:
+            y += gap
+        f_sym = arfont("Amiri-Regular.ttf", f_text.size)
+        for ln in lines:
+            centered(ln, f_text, SOFT + (255,)) if ar_lines else hadith_line(ln, f_text, f_sym)
+            y += lh_text
+        y += gap * 1.1
+        centered(sel.shown[0]["ref"].upper(), f_lab2, MUTED + (255,), 2.1 * k)
+        img.alpha_composite(over)
+        return img.convert("RGB"), sel
+
+    u, total, fonts, lines, heights = fit_text(d, sel, size)
+    f_lab, f_lab2, f_ar, f_mean, f_had, f_ref = fonts
+    ar_lines, mean_lines, had_lines = lines
+    lh_ar, lh_mean, lh_had = heights
+    f_sym = arfont("Amiri-Regular.ttf", round(27 * u))
+    trk, gap = 2.6 * u, 34 * u
+
+    y = (H - total) / 2
+    centered(line1, f_lab, accent + (255,), trk)
+    y += f_lab.size * 1.8
+    centered(line2, f_lab2, MUTED + (255,), trk * 0.8)
     y += f_lab2.size * 1.6 + gap * 1.4
 
     for ln in ar_lines:
@@ -486,20 +597,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
              f_lab, accent + (230,), trk)
     y += f_ref.size * 1.8
     for ln in had_lines:
-        # ﷺ isn't in the Latin font: draw it with Amiri
-        if "ﷺ" in ln:
-            parts = ln.split("ﷺ")
-            widths = [text_w(d, p, f_had) for p in parts]
-            sw = text_w(d, "ﷺ", f_sym)
-            x = cx - (sum(widths) + sw * (len(parts) - 1)) / 2
-            for i, p in enumerate(parts):
-                draw_latin(d, over, (x, y), p, f_had, WHITE + (235,))
-                x += widths[i]
-                if i < len(parts) - 1:
-                    f_sym.draw(over, x, y - f_had.size * 0.30, "ﷺ", accent + (255,))
-                    x += sw
-        else:
-            centered(ln, f_had, WHITE + (235,))
+        hadith_line(ln, f_had, f_sym)
         y += lh_had
     y += gap * 0.5
     centered(sel.hadith["ref"].upper(), f_ref, MUTED + (255,), trk * 0.8)

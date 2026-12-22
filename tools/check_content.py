@@ -78,6 +78,21 @@ for size in ((1366, 768), (1920, 1080)):
             if total > size[1] * 0.92:
                 errors.append(f"{a['id']} with {h['id']} is too tall at {size[0]}x{size[1]}")
 
+# and any text alone, in the large letters
+for size in ((1366, 768), (1920, 1080)):
+    for kind, what in (("ayat", "ayah"), ("hadith", "hadith")):
+        for x in sorted(content[kind], key=core.length)[-60:]:
+            total = core.fit_one(d, core.Selection(x, x, what=what), size)[1]
+            if total > size[1] * 0.94:
+                errors.append(f"{x['id']} alone is too tall at {size[0]}x{size[1]} ({total:.0f})")
+short = core.short_texts(content)
+for m in engine.MOODS:
+    for kind in short:
+        if (n := sum(m in x["tags"] for x in short[kind])) < 5:
+            errors.append(f"only {n} short {kind} for {m}")
+if core.MOODS != engine.MOODS:
+    errors.append("the moods in wallpaper_core.py and engine.py differ")
+
 if errors:
     print("\n".join("FAIL: " + e for e in errors))
     sys.exit(1)

@@ -10,6 +10,7 @@ from .posix import Stopper, ask_to_stop, lock  # noqa: F401
 
 NEW_NAME_EACH_TIME = True  # macOS keeps showing its cached copy of a path it has seen
 HAS_INSTALLER = False
+HAS_WIDGET = False
 AGENT = "io.github.sadmansaq1b.noorwallpaper"
 
 
@@ -125,3 +126,7 @@ def set_autostart(on: bool, command: list[str]):
     if not plist.exists() or plist.read_bytes() != data:
         plist.parent.mkdir(parents=True, exist_ok=True)
         plist.write_bytes(data)
+
+
+def clock24() -> bool:
+    return True

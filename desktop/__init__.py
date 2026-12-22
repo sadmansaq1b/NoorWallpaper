@@ -13,9 +13,11 @@ Each module has the same functions:
     load_fonts(paths)          make font files visible to Tk in this process
     style_window(root)
     set_autostart(on, command) start the engine at login
-and two constants:
+    clock24()                  does the clock count to 24?
+and three constants:
     NEW_NAME_EACH_TIME         True if the desktop ignores a changed file with the same name
     HAS_INSTALLER              True if an installer takes care of autostart
+    HAS_WIDGET                 True if there is an Overlay: a see-through picture on the desktop, for widget.py
 """
 import sys
 

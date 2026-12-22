@@ -7,6 +7,7 @@ from pathlib import Path
 
 NEW_NAME_EACH_TIME = False
 HAS_INSTALLER = True
+HAS_WIDGET = True
 
 
 def data_dir() -> Path:
@@ -115,3 +116,119 @@ def style_window(root):
 
 def set_autostart(on: bool, command: list[str]):
     pass  # the installer (or install.bat) makes a Startup shortcut
+
+
+def clock24() -> bool:
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as k:
+            return "H" in winreg.QueryValueEx(k, "sShortTime")[0]
+    except OSError:
+        return True
+
+
+class Overlay:
+    """A picture with see-through parts on the desktop, behind every other window. It can be dragged;
+    a double click calls on_open."""
+    EX_STYLE = 0x00080000 | 0x00000080 | 0x08000000  # layered, not in the taskbar, never takes the focus
+
+    def __init__(self):
+        import tkinter as tk
+        ctypes.windll.user32.GetForegroundWindow.restype = ctypes.c_void_p
+        self.before = ctypes.windll.user32.GetForegroundWindow()  # Tk may take the focus from here on
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.root.overrideredirect(True)
+        self.root.title("Noor widget")
+        self.dragging = None
+        self.at = (0, 0)
+        self.on_moved = self.on_open = lambda *_: None
+        self.root.bind("<Button-1>", self._press)
+        self.root.bind("<B1-Motion>", self._drag)
+        self.root.bind("<ButtonRelease-1>", self._release)
+        self.root.bind("<Double-Button-1>", lambda e: self.on_open())
+        self.after, self.loop, self.close = self.root.after, self.root.mainloop, self.root.destroy
+        self.hwnd = None
+
+    def _attach(self):
+        """Owned by the desktop, so "show desktop" (Win+D) doesn't hide it."""
+        self.root.geometry("1x1+0+0")
+        self.root.update_idletasks()
+        self.hwnd = ctypes.c_void_p(int(self.root.wm_frame(), 16))
+        u = ctypes.windll.user32
+        u.FindWindowW.restype = ctypes.c_void_p
+        u.SetWindowLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+        u.SetWindowLongPtrW(self.hwnd, -20, self.EX_STYLE)
+        u.SetWindowLongPtrW(self.hwnd, -8, u.FindWindowW("Progman", None))
+        # Appear without taking the focus from what you are doing: a disabled window can't get it.
+        # Tk may still ask for it a moment later, so then it is handed back.
+        u.EnableWindow(self.hwnd, False)
+        u.ShowWindow(self.hwnd, 4)
+
+        def settle(enable):
+            if self.before and u.GetForegroundWindow() == self.hwnd.value:
+                u.SetForegroundWindow(ctypes.c_void_p(self.before))
+            if enable:
+                u.EnableWindow(self.hwnd, True)
+        self.root.update()
+        settle(False)
+        self.root.after(300, settle, True)
+        self.root.after(600, settle, False)
+
+    def _place(self, x, y):
+        HWND_BOTTOM, NOSIZE_NOACTIVATE = ctypes.c_void_p(1), 0x0001 | 0x0010
+        self.at = (x, y)
+        ctypes.windll.user32.SetWindowPos(self.hwnd, HWND_BOTTOM, x, y, 0, 0, NOSIZE_NOACTIVATE)
+
+    def show(self, picture, at):
+        """picture is RGBA; Windows wants BGRA with the colours already multiplied by the alpha."""
+        from ctypes import wintypes as w
+
+        from PIL import Image, ImageChops
+        if self.hwnd is None:
+            self._attach()
+        r, g, b, a = picture.split()
+        raw = Image.merge("RGBA", [ImageChops.multiply(c, a) for c in (b, g, r)] + [a]).tobytes()
+
+        class Header(ctypes.Structure):
+            _fields_ = [("size", w.DWORD), ("width", w.LONG), ("height", w.LONG), ("planes", w.WORD), ("bits", w.WORD),
+                        ("compression", w.DWORD), ("image", w.DWORD), ("x", w.LONG), ("y", w.LONG),
+                        ("used", w.DWORD), ("important", w.DWORD)]
+        u, gdi = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("gdi32")
+        for f in (gdi.CreateCompatibleDC, gdi.CreateDIBSection, gdi.SelectObject):
+            f.restype = ctypes.c_void_p
+        gdi.CreateDIBSection.argtypes = [ctypes.c_void_p, ctypes.c_void_p, w.UINT, ctypes.c_void_p, ctypes.c_void_p, w.DWORD]
+        gdi.SelectObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        gdi.DeleteObject.argtypes = gdi.DeleteDC.argtypes = gdi.CreateCompatibleDC.argtypes = [ctypes.c_void_p]
+        u.UpdateLayeredWindow.argtypes = [ctypes.c_void_p] * 5 + [ctypes.c_void_p, w.DWORD, ctypes.c_void_p, w.DWORD]
+        head = Header(ctypes.sizeof(Header), picture.width, -picture.height, 1, 32)
+        bits = ctypes.c_void_p()
+        dc = gdi.CreateCompatibleDC(None)
+        bitmap = gdi.CreateDIBSection(dc, ctypes.byref(head), 0, ctypes.byref(bits), None, 0)
+        old = gdi.SelectObject(dc, bitmap)
+        try:
+            ctypes.memmove(bits, raw, len(raw))
+            pos, size, zero = w.POINT(*at), w.SIZE(*picture.size), w.POINT(0, 0)
+            blend = (ctypes.c_ubyte * 4)(0, 0, 255, 1)  # over, using the picture's own alpha
+            if not u.UpdateLayeredWindow(self.hwnd, None, ctypes.byref(pos), ctypes.byref(size), dc,
+                                         ctypes.byref(zero), 0, blend, 2):
+                raise ctypes.WinError(ctypes.get_last_error())
+        finally:
+            gdi.SelectObject(dc, old)
+            gdi.DeleteObject(bitmap)
+            gdi.DeleteDC(dc)
+        self._place(*at)
+
+    def _press(self, e):
+        self.dragging = (e.x_root - self.at[0], e.y_root - self.at[1], self.at)
+
+    def _drag(self, e):
+        if self.dragging:
+            self._place(e.x_root - self.dragging[0], e.y_root - self.dragging[1])
+
+    def _release(self, _):
+        if self.dragging:
+            before, self.dragging = self.dragging[2], None
+            self._place(*self.at)  # a click brings a window forward: put it back behind the others
+            if self.at != before:
+                self.on_moved(*self.at)

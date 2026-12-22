@@ -1,6 +1,6 @@
 """Drive the built app and check it behaves: python packaging/smoke.py PATH_TO_APP [SCREENSHOT_FOLDER]
 
-Checks one render, one engine at a time, stopping it, and that the window opens. Without
+Checks one render, one engine at a time, stopping it, the widget on Windows, and that the window opens. Without
 NOOR_DRY_RUN=1 it also changes the wallpaper and, on macOS and Linux, checks starting at login.
 Uses a throwaway data folder.
 """
@@ -49,6 +49,11 @@ def shoot(name):
         subprocess.run([*cmd, str(shots / f"{name}.png")], timeout=30)
 
 
+widget = sys.platform == "win32"
+if widget:
+    data.mkdir(parents=True)
+    (data / "config.json").write_text(json.dumps({"widget": {"on": True}}), encoding="utf-8")
+
 try:
     r = subprocess.run([exe, "-once"], env=env, timeout=90)
     check("renders once", r.returncode == 0 and any(data.glob("wallpaper_*.png")), log()[-300:])
@@ -59,7 +64,12 @@ try:
     check("engine starts", wait_for(lambda: " started (pid" in log()))
     second = subprocess.run([exe, "-run"], env=env, timeout=40)
     check("a second engine leaves", second.returncode == 0 and engine.poll() is None)
+    if widget:
+        check("the engine starts the widget", wait_for(lambda: "widget started" in log()))
+        time.sleep(3)
     r = subprocess.run([exe, "-stop"], env=env, timeout=40)
+    if widget:
+        check("the widget stops with it", wait_for(lambda: "widget stopped" in log(), 10))
     check("engine stops when asked", r.returncode == 0 and wait_for(lambda: engine.poll() is not None, 5))
 
     window = subprocess.Popen([exe], env=env)

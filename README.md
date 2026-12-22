@@ -2,7 +2,7 @@
 
 *Light of the heart.*
 
-Every day, a new wallpaper with one ayah (Arabic and English) and one hadith.
+Every day, a new wallpaper with one short ayah (Arabic and English) or hadith.
 The picks follow the Hijri date and your mood. For Windows, macOS, Linux and Android.
 It was called Noor Wallpaper until version 1.2.0.
 
@@ -83,15 +83,21 @@ On Mac and Linux, open the app once: from then on it starts by itself when you l
 Your files stay after uninstalling. Delete the folder below too if you don't want them.
 
 ## Using it
-**Set Mood** shows a mood picker. Click a mood and the wallpaper updates straight away.
-"Shuffle today's picks" re-rolls today's ayah and hadith. The small buttons below it:
-- **New photo:** another photo for the same mood, same text
-- **Copy text:** copies the ayah and hadith with their references
-- **Save image:** keeps a copy of the wallpaper in the `saved` folder
-- **Read more:** opens the ayah and the hadith on their source sites, with explanation
+**Set Mood** opens the Noor window. Every change shows on the wallpaper straight away.
 
-With `mood_resets_daily: true`,
-the mood clears each morning.
+![The Noor window: today's wallpaper, the moods, and buttons to shuffle, copy, save and read more](docs/window.png)
+
+- **Today:** click a mood, or **Shuffle** for another text. **New photo** changes only the photo. **Copy text**
+  copies the words with their reference, **Save image** keeps the wallpaper in the `saved` folder, and
+  **Read more** opens the text on its source site, with explanation. The mood clears each morning
+- **Photos:** add your own backgrounds, keep one for a certain mood, or use only yours or only Noor's
+- **Widget** (Windows): the time, the date, the Hijri date and the weather on your desktop, behind your windows.
+  Turn each part on or off, choose its look, and drag it where you like. Weather is off until you choose a city:
+  then Noor asks [Open-Meteo.com](https://open-meteo.com) for that city's weather about once an hour, which is
+  the only thing it uses the internet for. The widget adds about 25 MB of RAM while it is on
+- **Settings:** each day shows one short text in large letters, an ayah one day and a hadith the next. You can
+  choose only ayat, only hadith or both together, allow long texts, move the text to the other side, and set
+  today's Hijri date
 
 ## Your own backgrounds
 The `backgrounds` folder, `config.json` and `saved` are in your Noor al-Qalb folder:
@@ -102,7 +108,8 @@ The `backgrounds` folder, `config.json` and `saved` are in your Noor al-Qalb fol
 
 When running from source they are in the repo folder.
 
-Put `.jpg`, `.png` or `.webp` photos in the `backgrounds` folder. The engine picks one photo
+The easiest way is **Photos**, **Add photos** in the Noor window. You can also put `.jpg`, `.png` or `.webp`
+photos in the `backgrounds` folder yourself. The engine picks one photo
 per day and avoids recent ones. It darkens the text side as much as each photo needs, so the text
 stays readable. The installed app mixes them with the photos it comes with. From source, an empty
 folder gives you the generated backgrounds.
@@ -116,8 +123,13 @@ No photos ship with the repo itself. From source, double-click **`get_background
 Credits are in [backgrounds/README.md](backgrounds/README.md).
 
 ## Settings (`config.json`)
+Most of these are in the window under Settings.
+
 | key | default | meaning |
 |---|---|---|
+| `show` | `"turns"` | `"turns"` is an ayah one day and a hadith the next. Or `"ayah"`, `"hadith"`, `"both"` |
+| `long_texts` | `false` | `true` also uses the long texts, in smaller letters |
+| `photos` | `"both"` | `"mine"` uses only your photos, `"noor"` only the ones it came with |
 | `hijri_offset` | `-1` | Days added to the Umm al-Qura date. `-1` matches Bangladesh moon sighting. Use `0` for Saudi dates. |
 | `text_side` | `"right"` | `"right"` or `"left"` |
 | `backgrounds_dir` | `"backgrounds"` | Folder with your photos |
@@ -125,6 +137,7 @@ Credits are in [backgrounds/README.md](backgrounds/README.md).
 | `mood_resets_daily` | `true` | Clear the mood each new day |
 | `photo_follows_mood` | `true` | Use the photos in `backgrounds\<mood>` for that mood |
 | `soften_photos` | `true` | Soften and tint the photo to suit the mood. `false` shows photos as they are |
+| `widget` | off | The desktop widget, set on the Widget page (Windows only) |
 | `start_at_login` | `true` | Mac and Linux only. After changing it, open the app once |
 
 Changes take effect at the next check. From source, `python engine.py -once` applies one immediately.
