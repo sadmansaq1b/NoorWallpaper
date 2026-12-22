@@ -6,6 +6,11 @@ Every day, a new wallpaper with one short ayah (Arabic and English) or hadith.
 The picks follow the Hijri date and your mood. For Windows, macOS, Linux and Android.
 It was called Noor Wallpaper until version 1.2.0.
 
+![Choosing the mood Anxious: the wallpaper changes to "So surely with hardship comes ease"](docs/set-mood.webp)
+
+Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest/download/noor-al-qalb-promo-en.mp4) or
+[বাংলা](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest/download/noor-al-qalb-promo-bn.mp4).
+
 ![Wallpaper on a Friday with the anxious mood](previews/preview_2026-11-27_anxious.png)
 
 ![The Noor window: today's wallpaper, the moods, and buttons to shuffle, copy, save and read more](docs/window.png)

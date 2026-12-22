@@ -104,5 +104,5 @@ Keep each PR to one change. Include a preview image if you touch the layout, and
    The APK only goes into the release if the repo has the secrets `ANDROID_KEYSTORE_BASE64` and
    `ANDROID_KEYSTORE_PASSWORD`. Phones accept an update only if it is signed with the same key as before,
    so keep that key and its password safe, and never commit them.
-3. Attach the two promo videos to the draft (the README links to them in the latest release), check
+3. Attach the four promo videos to the draft (the README links to two of them in the latest release), check
    the notes, and publish.
