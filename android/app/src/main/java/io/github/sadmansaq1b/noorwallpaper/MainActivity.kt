@@ -361,7 +361,7 @@ class MainActivity : Ui() {
         val all = getSystemService(AppWidgetManager::class.java)
         if (all.isRequestPinAppWidgetSupported && all.requestPinAppWidget(ComponentName(this, ClockWidget::class.java), null, null)) return
         AlertDialog.Builder(this).setTitle("Add it by hand")
-            .setMessage("Hold an empty place on your home screen, choose Widgets, and look for Noor Wallpaper.")
+            .setMessage("Hold an empty place on your home screen, choose Widgets, and look for Noor al-Qalb.")
             .setPositiveButton("OK", null).show()
     }
 
@@ -413,7 +413,7 @@ class MainActivity : Ui() {
 
     // ── Settings ──
     private fun settings(page: LinearLayout) {
-        title(page, "Settings", "Noor Wallpaper ${packageManager.getPackageInfo(packageName, 0).versionName}")
+        title(page, "Settings", "Noor al-Qalb ${packageManager.getPackageInfo(packageName, 0).versionName}")
         page.addView(section("Wallpaper"))
         page.addView(card(
             switch("New wallpaper every day", "Soon after midnight", { Engine.load(this).daily }) { change { daily = !daily } },

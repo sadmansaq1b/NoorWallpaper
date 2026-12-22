@@ -1,6 +1,6 @@
 # Security
 
-Noor Wallpaper runs on your own PC with normal user rights. It needs no admin access, opens
+Noor al-Qalb runs on your own PC with normal user rights. It needs no admin access, opens
 no network connections, and only writes to its own folder and `%LOCALAPPDATA%\NoorWallpaper`.
 
 The one exception is the optional `get_backgrounds.bat` / `get_backgrounds.py`. It runs only

@@ -31,7 +31,7 @@ if sys.platform == "win32":
     info = VSVersionInfo(
         ffi=FixedFileInfo(filevers=nums, prodvers=nums),
         kids=[StringFileInfo([StringTable("040904B0", [
-            StringStruct("ProductName", "Noor Wallpaper"), StringStruct("FileDescription", "Noor Wallpaper"),
+            StringStruct("ProductName", "Noor al-Qalb"), StringStruct("FileDescription", "Noor al-Qalb"),
             StringStruct("FileVersion", version), StringStruct("ProductVersion", version),
             StringStruct("OriginalFilename", "NoorWallpaper.exe")])]),
             VarFileInfo([VarStruct("Translation", [1033, 1200])])])
@@ -43,6 +43,6 @@ exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="NoorWallpaper", c
           icon=icon, version=info)
 app = COLLECT(exe, a.binaries, a.datas, name="NoorWallpaper", upx=False)
 if sys.platform == "darwin":
-    BUNDLE(app, name="Noor Wallpaper.app", icon=icon, bundle_identifier="io.github.sadmansaq1b.noorwallpaper",
+    BUNDLE(app, name="Noor al-Qalb.app", icon=icon, bundle_identifier="io.github.sadmansaq1b.noorwallpaper",
            version=version, info_plist={"NSHighResolutionCapable": True,
                                         "LSApplicationCategoryType": "public.app-category.lifestyle"})

@@ -1,4 +1,4 @@
-"""Noor Wallpaper: the engine, shared by Windows, macOS and Linux (see desktop/ for what differs).
+"""Noor al-Qalb: the engine, shared by Windows, macOS and Linux (see desktop/ for what differs).
 
     pythonw engine.py                   run the background loop (used by the Startup shortcut)
     python  engine.py -once             render today's wallpaper, set it, exit

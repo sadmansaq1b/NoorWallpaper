@@ -9,12 +9,13 @@
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="Noor Wallpaper"
+        android:label="Noor al-Qalb"
         android:supportsRtl="false"
         android:theme="@style/Noor">
 
         <activity
             android:name=".MainActivity"
+            android:label="Noor"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>

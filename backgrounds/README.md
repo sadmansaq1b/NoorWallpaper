@@ -10,7 +10,7 @@ that mood, the wallpaper uses those. Photos directly in this folder are for days
 and for moods that have no subfolder.
 
 The installers come with the public-domain photos listed below. Your own photos go in the
-`backgrounds` folder inside *My photos and settings* (Start menu, Noor Wallpaper).
+`backgrounds` folder inside *My photos and settings* (Start menu, Noor al-Qalb).
 
 Photos are **not included in the repo**, to keep it small. Double-click `get_backgrounds.bat`
 in the main folder to download both sets below to your own PC. For the public-domain ones only, run

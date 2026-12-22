@@ -1,4 +1,4 @@
-"""Noor Wallpaper: core (platform-independent).
+"""Noor al-Qalb: core (platform-independent).
 
 render_wallpaper(day, mood, size, ...) -> PIL.Image
 Windows glue (set wallpaper, startup, mood picker, daemon) lives elsewhere.

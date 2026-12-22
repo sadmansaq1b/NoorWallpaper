@@ -1,4 +1,4 @@
-"""Noor Wallpaper: mood picker. Pick a mood (or shuffle), the wallpaper re-renders at once, window closes."""
+"""Noor al-Qalb: mood picker. Pick a mood (or shuffle), the wallpaper re-renders at once, window closes."""
 from __future__ import annotations
 
 import datetime as dt
@@ -36,7 +36,7 @@ class MoodApp:
     def __init__(self):
         desktop.prepare()
         desktop.load_fonts(FONTS)  # for this process only, nothing is installed
-        self.root = root = tk.Tk(className="noor-wallpaper")
+        self.root = root = tk.Tk(className="noor-al-qalb")
         root.withdraw()
         self.k = k = max(1.0, root.winfo_fpixels("1i") / 96)  # DPI scale
         root.title("Noor · Set Mood")

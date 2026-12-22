@@ -4,11 +4,11 @@
     python get_backgrounds.py --moods     # the photos that go into the app
     python tools/build_app.py             # -> dist/
 
-Windows  NoorWallpaper-Setup-<version>.exe    needs Inno Setup 6 (https://jrsoftware.org/isinfo.php).
+Windows  NoorAlQalb-Setup-<version>.exe    needs Inno Setup 6 (https://jrsoftware.org/isinfo.php).
                                               Set ISCC to the path of ISCC.exe if it isn't found.
-macOS    NoorWallpaper-<version>-<arch>.dmg
-Linux    noor-wallpaper_<version>_amd64.deb   needs dpkg-deb
-         NoorWallpaper-<version>-x86_64.AppImage   only if APPIMAGETOOL is the path of appimagetool
+macOS    NoorAlQalb-<version>-<arch>.dmg
+Linux    noor-al-qalb_<version>_amd64.deb   needs dpkg-deb
+         NoorAlQalb-<version>-x86_64.AppImage   only if APPIMAGETOOL is the path of appimagetool
                                               (which needs desktop-file-utils)
 """
 import argparse
@@ -48,11 +48,11 @@ def mac(app: Path, out: Path, work: Path, version: str, _):
     stage = work / "dmg"
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
-    run("cp", "-R", app / "Noor Wallpaper.app", stage)  # keeps the links and the signature
+    run("cp", "-R", app / "Noor al-Qalb.app", stage)  # keeps the links and the signature
     (stage / "Applications").symlink_to("/Applications")
-    run("codesign", "--verify", "--deep", "--strict", stage / "Noor Wallpaper.app")
-    run("hdiutil", "create", "-volname", "Noor Wallpaper", "-srcfolder", stage, "-ov", "-format", "UDZO",
-        out / f"NoorWallpaper-{version}-{'apple-silicon' if platform.machine() == 'arm64' else 'intel'}.dmg")
+    run("codesign", "--verify", "--deep", "--strict", stage / "Noor al-Qalb.app")
+    run("hdiutil", "create", "-volname", "Noor al-Qalb", "-srcfolder", stage, "-ov", "-format", "UDZO",
+        out / f"NoorAlQalb-{version}-{'apple-silicon' if platform.machine() == 'arm64' else 'intel'}.dmg")
 
 
 def linux(app: Path, out: Path, work: Path, version: str, _):
@@ -60,25 +60,25 @@ def linux(app: Path, out: Path, work: Path, version: str, _):
         """The files both packages share, under root."""
         shutil.rmtree(root, ignore_errors=True)
         shutil.copytree(app / "NoorWallpaper", bin_dir, symlinks=True)
-        for src, dest in (("noor-wallpaper.desktop", "usr/share/applications/noor-wallpaper.desktop"),
-                          ("noor.png", "usr/share/icons/hicolor/512x512/apps/noor-wallpaper.png")):
+        for src, dest in (("noor-al-qalb.desktop", "usr/share/applications/noor-al-qalb.desktop"),
+                          ("noor.png", "usr/share/icons/hicolor/512x512/apps/noor-al-qalb.png")):
             (root / dest).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(PACKAGING / src, root / dest)
 
     deb = work / "deb"
-    lay_out(deb, deb / "opt" / "noor-wallpaper")
+    lay_out(deb, deb / "opt" / "noor-al-qalb")
     (deb / "usr/bin").mkdir(parents=True)
-    (deb / "usr/bin/noor-wallpaper").symlink_to("/opt/noor-wallpaper/NoorWallpaper")
+    (deb / "usr/bin/noor-al-qalb").symlink_to("/opt/noor-al-qalb/NoorWallpaper")
     (deb / "DEBIAN").mkdir()
     size = sum(f.stat().st_size for f in deb.rglob("*") if f.is_file()) // 1024
     (deb / "DEBIAN/control").write_text(
-        f"Package: noor-wallpaper\nVersion: {version}\nArchitecture: amd64\nInstalled-Size: {size}\n"
+        f"Package: noor-al-qalb\nVersion: {version}\nArchitecture: amd64\nInstalled-Size: {size}\n"
         "Section: utils\nPriority: optional\nDepends: libc6, libx11-6, libxft2, libfontconfig1\n"
         "Recommends: x11-xserver-utils, xdg-utils\n"
         "Maintainer: sadmansaq1b <sadmansaq1b@users.noreply.github.com>\n"
         "Homepage: https://github.com/sadmansaq1b/NoorWallpaper\n"
         "Description: A new wallpaper every day with an ayah and a hadith for your mood\n")
-    run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", deb, out / f"noor-wallpaper_{version}_amd64.deb")
+    run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", deb, out / f"noor-al-qalb_{version}_amd64.deb")
 
     tool = os.environ.get("APPIMAGETOOL")
     if not tool:
@@ -86,11 +86,11 @@ def linux(app: Path, out: Path, work: Path, version: str, _):
         return
     img = work / "AppDir"
     lay_out(img, img / "usr" / "bin")
-    shutil.copyfile(PACKAGING / "noor-wallpaper.desktop", img / "noor-wallpaper.desktop")
-    shutil.copyfile(PACKAGING / "noor.png", img / "noor-wallpaper.png")
+    shutil.copyfile(PACKAGING / "noor-al-qalb.desktop", img / "noor-al-qalb.desktop")
+    shutil.copyfile(PACKAGING / "noor.png", img / "noor-al-qalb.png")
     (img / "AppRun").write_text('#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/NoorWallpaper" "$@"\n')
     (img / "AppRun").chmod(0o755)
-    run(tool, "--appimage-extract-and-run", "--no-appstream", img, out / f"NoorWallpaper-{version}-x86_64.AppImage",
+    run(tool, "--appimage-extract-and-run", "--no-appstream", img, out / f"NoorAlQalb-{version}-x86_64.AppImage",
         env=dict(os.environ, ARCH="x86_64"))
 
 

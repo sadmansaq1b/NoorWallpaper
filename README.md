@@ -1,7 +1,10 @@
-# Noor Wallpaper
+# Noor al-Qalb
+
+*Light of the heart.*
 
 Every day, a new wallpaper with one ayah (Arabic and English) and one hadith.
 The picks follow the Hijri date and your mood. For Windows, macOS, Linux and Android.
+It was called Noor Wallpaper until version 1.2.0.
 
 [![Set Mood: one click and the wallpaper changes](docs/set-mood.webp)](https://github.com/sadmansaq1b/NoorWallpaper/releases/latest/download/NoorWallpaper-promo.mp4)
 
@@ -25,12 +28,12 @@ Python, and all come with 75 photos.
 
 | System | File |
 |---|---|
-| Windows 10 and 11 | `NoorWallpaper-Setup-<version>.exe` |
-| Mac with an M chip | `NoorWallpaper-<version>-apple-silicon.dmg` |
-| Mac with an Intel chip | `NoorWallpaper-<version>-intel.dmg` |
-| Ubuntu, Debian, Mint | `noor-wallpaper_<version>_amd64.deb` |
-| Other Linux | `NoorWallpaper-<version>-x86_64.AppImage` |
-| Android 8 and newer | `NoorWallpaper-<version>-android.apk` |
+| Windows 10 and 11 | `NoorAlQalb-Setup-<version>.exe` |
+| Mac with an M chip | `NoorAlQalb-<version>-apple-silicon.dmg` |
+| Mac with an Intel chip | `NoorAlQalb-<version>-intel.dmg` |
+| Ubuntu, Debian, Mint | `noor-al-qalb_<version>_amd64.deb` |
+| Other Linux | `NoorAlQalb-<version>-x86_64.AppImage` |
+| Android 8 and newer | `NoorAlQalb-<version>-android.apk` |
 
 The Mac, Linux and Android versions are new and have only been tested on GitHub's build machines. If something
 looks wrong on yours, please [open an issue](https://github.com/sadmansaq1b/NoorWallpaper/issues).
@@ -39,11 +42,11 @@ looks wrong on yours, please [open an issue](https://github.com/sadmansaq1b/Noor
 Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**.
 Coming from the `install.bat` version? Run its `uninstall.bat` first.
 
-**Mac.** Open the file and drag Noor Wallpaper to Applications, then open it from there. The app isn't
+**Mac.** Open the file and drag Noor al-Qalb to Applications, then open it from there. The app isn't
 signed by Apple, so the first time macOS blocks it: go to System Settings, Privacy & Security, scroll
 down and choose **Open Anyway**.
 
-**Linux.** Install the `.deb` with `sudo apt install ./noor-wallpaper_<version>_amd64.deb`, or make the
+**Linux.** Install the `.deb` with `sudo apt install ./noor-al-qalb_<version>_amd64.deb`, or make the
 AppImage executable and open it (some systems need `libfuse2` for AppImages). It knows GNOME, KDE Plasma,
 XFCE, Cinnamon, MATE, LXQt, LXDE and sway, and uses `feh` elsewhere.
 
@@ -56,7 +59,7 @@ photos go in under Photos: the app keeps a copy, and can use only yours, only it
 is a home screen widget with the time, the date, the Hijri date and the weather, each of which you can turn
 on or off. Weather is off until you choose a city: then the app asks [Open-Meteo.com](https://open-meteo.com)
 for that city's weather about once an hour, which is the only thing it uses the internet for. If
-wallpapers stop changing, turn off battery saving for Noor Wallpaper in the phone's settings: some brands
+wallpapers stop changing, turn off battery saving for Noor al-Qalb in the phone's settings: some brands
 stop apps in the background.
 
 On Pixels and some other phones, a very large two-line clock covers the ayah when there are no notifications.
@@ -68,13 +71,13 @@ On Mac and Linux, open the app once: from then on it starts by itself when you l
 - **Update:** install the newer version over the old one, then on Mac and Linux open it once. Your
   settings, history and own photos are kept.
 - **Update on Android:** open the newer file. Uninstalling the app removes its data.
-- **Uninstall on Windows:** Windows Settings, Apps, Noor Wallpaper.
+- **Uninstall on Windows:** Windows Settings, Apps, Noor al-Qalb.
 - **Uninstall on Mac:** run the two lines below, then move the app to the Trash.
   ```
-  "/Applications/Noor Wallpaper.app/Contents/MacOS/NoorWallpaper" -stop
+  "/Applications/Noor al-Qalb.app/Contents/MacOS/NoorWallpaper" -stop
   rm ~/Library/LaunchAgents/io.github.sadmansaq1b.noorwallpaper.plist
   ```
-- **Uninstall on Linux:** `noor-wallpaper -stop`, then `sudo apt remove noor-wallpaper`, or delete the
+- **Uninstall on Linux:** `noor-al-qalb -stop`, then `sudo apt remove noor-al-qalb`, or delete the
   AppImage.
 
 Your files stay after uninstalling. Delete the folder below too if you don't want them.
@@ -91,8 +94,8 @@ With `mood_resets_daily: true`,
 the mood clears each morning.
 
 ## Your own backgrounds
-The `backgrounds` folder, `config.json` and `saved` are in your Noor Wallpaper folder:
-- **Windows:** open **My photos and settings** from the Start menu, under Noor Wallpaper
+The `backgrounds` folder, `config.json` and `saved` are in your Noor al-Qalb folder:
+- **Windows:** open **My photos and settings** from the Start menu, under Noor al-Qalb
   (`%LOCALAPPDATA%\NoorWallpaper`)
 - **Mac:** `~/Library/Application Support/NoorWallpaper`
 - **Linux:** `~/.local/share/NoorWallpaper`
@@ -151,7 +154,7 @@ that. On Mac and Linux, run `pip install -r requirements.txt`, then `python mood
 python engine.py -preview 2026-11-27 anxious   # writes previews/preview_2026-11-27_anxious.png
 python engine.py -once                         # render and set today's wallpaper now
 ```
-Rendered wallpapers (the last 3 are kept) and `engine.log` are in the Noor Wallpaper folder listed above.
+Rendered wallpapers (the last 3 are kept) and `engine.log` are in the Noor al-Qalb folder listed above.
 `state.json` (current mood, shuffle and what was shown before) is in the repo folder.
 
 To build an installer yourself, see the top of [tools/build_app.py](tools/build_app.py). For the Android app

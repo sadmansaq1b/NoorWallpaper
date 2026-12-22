@@ -1,7 +1,7 @@
 ; Inno Setup recipe for the Windows installer. Run it through tools/build_app.py, which passes
 ; AppVersion, Source and Out. Installs for the current user only, so no admin rights are needed.
 #ifndef AppName
-  #define AppName "Noor Wallpaper"
+  #define AppName "Noor al-Qalb"
 #endif
 #ifndef MoodName
   #define MoodName "Set Mood"
@@ -25,7 +25,7 @@ DisableProgramGroupPage=yes
 DisableDirPage=yes
 DisableReadyPage=yes
 OutputDir={#Out}
-OutputBaseFilename=NoorWallpaper-Setup-{#AppVersion}
+OutputBaseFilename=NoorAlQalb-Setup-{#AppVersion}
 SetupIconFile=noor.ico
 UninstallDisplayIcon={app}\NoorWallpaper.exe
 UninstallDisplayName={#AppName}
@@ -40,6 +40,9 @@ Name: startup; Description: "Start with Windows, so there is a new wallpaper eve
 [InstallDelete]
 ; files of the previous version that this one may not have
 Type: filesandordirs; Name: "{app}\_internal"
+; shortcuts from when it was called Noor Wallpaper, or the engine would start twice
+Type: files; Name: "{userstartup}\Noor Wallpaper.lnk"; Tasks: startup
+Type: filesandordirs; Name: "{userprograms}\Noor Wallpaper"
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

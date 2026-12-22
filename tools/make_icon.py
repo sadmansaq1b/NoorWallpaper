@@ -115,7 +115,7 @@ def main():
         path.write_text(text, encoding="utf-8", newline="\n")
         print(path.relative_to(ROOT))
     write(ROOT / "docs" / "logo.svg",
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">\n<title>Noor Wallpaper</title>\n'
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">\n<title>Noor al-Qalb</title>\n'
           f'<rect width="120" height="120" rx="27" fill="{NIGHT}"/>\n'
           + "\n".join(f'<path fill="{c}" d="{d}"/>' for c, d in shapes(15, 9.5)) + "\n</svg>\n")
     write(RES / "drawable" / "logo.xml", vector({}))

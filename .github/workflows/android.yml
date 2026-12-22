@@ -58,7 +58,7 @@ jobs:
           mkdir apks dist
           find android/app/build/outputs/apk -name "*.apk" -exec cp {} apks/ \;
           version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' engine.py)
-          cp apks/app-release.apk "dist/NoorWallpaper-$version-android.apk"
+          cp apks/app-release.apk "dist/NoorAlQalb-$version-android.apk"
           ls -la apks dist
       - uses: actions/upload-artifact@v7
         with:

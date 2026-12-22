@@ -1,6 +1,6 @@
 # Licences and sources
 
-Noor Wallpaper is made of four kinds of material, each under its own licence.
+Noor al-Qalb is made of four kinds of material, each under its own licence.
 
 ## 1. Source code: MIT
 All `.py`, `.pyw` and `.bat` files. See [LICENSE](LICENSE).

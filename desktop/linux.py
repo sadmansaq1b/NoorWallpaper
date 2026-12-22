@@ -160,12 +160,12 @@ def style_window(root):
 
 
 def set_autostart(on: bool, command: list[str]):
-    entry = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "noor-wallpaper.desktop"
+    entry = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "noor-al-qalb.desktop"
     if not on:
         entry.unlink(missing_ok=True)
         return
     quoted = " ".join('"' + re.sub(r'(["`$\\])', r"\\\1", c) + '"' for c in command)
-    text = (f"[Desktop Entry]\nType=Application\nName=Noor Wallpaper\nExec={quoted}\n"
+    text = (f"[Desktop Entry]\nType=Application\nName=Noor al-Qalb\nExec={quoted}\n"
             f"TryExec={command[0]}\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n")  # skipped if the app is gone
     if not entry.exists() or entry.read_text(encoding="utf-8") != text:
         entry.parent.mkdir(parents=True, exist_ok=True)

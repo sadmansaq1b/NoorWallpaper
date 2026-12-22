@@ -1,12 +1,12 @@
 @echo off
 setlocal EnableExtensions
-title Noor Wallpaper - install
+title Noor al-Qalb - install
 cd /d "%~dp0"
 set "NW_DIR=%~dp0"
 set "NW_DIR=%NW_DIR:~0,-1%"
 
 echo.
-echo  Noor Wallpaper - install (no admin needed)
+echo  Noor al-Qalb - install (no admin needed)
 echo  -----------------------------------------
 
 rem 1. find Python 3.10+
@@ -49,10 +49,11 @@ rem 3. shortcuts (Startup: engine, Desktop: Set Mood)
 echo  Creating shortcuts...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop'; $q=[char]34; $s=New-Object -ComObject WScript.Shell; $d=$env:NW_DIR;" ^
-  "$a=$s.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'Noor Wallpaper.lnk'));" ^
-  "$a.TargetPath=$env:NW_PYW; $a.Arguments=$q+(Join-Path $d 'engine.py')+$q; $a.WorkingDirectory=$d; $a.Description='Noor Wallpaper engine'; $a.Save();" ^
+  "$a=$s.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'Noor al-Qalb.lnk'));" ^
+  "$a.TargetPath=$env:NW_PYW; $a.Arguments=$q+(Join-Path $d 'engine.py')+$q; $a.WorkingDirectory=$d; $a.Description='Noor al-Qalb engine'; $a.Save();" ^
+  "$old=Join-Path ([Environment]::GetFolderPath('Startup')) 'Noor Wallpaper.lnk'; if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old };" ^
   "$b=$s.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Set Mood.lnk'));" ^
-  "$b.TargetPath=$env:NW_PYW; $b.Arguments=$q+(Join-Path $d 'mood.pyw')+$q; $b.WorkingDirectory=$d; $b.Description='Noor Wallpaper - set mood'; $b.Save()"
+  "$b.TargetPath=$env:NW_PYW; $b.Arguments=$q+(Join-Path $d 'mood.pyw')+$q; $b.WorkingDirectory=$d; $b.Description='Noor al-Qalb - set mood'; $b.Save()"
 if errorlevel 1 (
     echo  Could not create shortcuts.
     pause

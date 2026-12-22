@@ -87,9 +87,9 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           hdiutil attach dist/*.dmg -mountpoint /tmp/noor
-          cp -R "/tmp/noor/Noor Wallpaper.app" /Applications/
+          cp -R "/tmp/noor/Noor al-Qalb.app" /Applications/
           hdiutil detach /tmp/noor
-          python packaging/smoke.py "/Applications/Noor Wallpaper.app/Contents/MacOS/NoorWallpaper" shots
+          python packaging/smoke.py "/Applications/Noor al-Qalb.app/Contents/MacOS/NoorWallpaper" shots
       - name: Test on Linux, the deb on XFCE and the AppImage's GNOME settings
         if: runner.os == 'Linux'
         run: |
@@ -130,5 +130,5 @@ jobs:
       - name: Attach everything to a draft release
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "Noor Wallpaper ${GITHUB_REF_NAME#v}"
+            gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "Noor al-Qalb ${GITHUB_REF_NAME#v}"
           gh release upload "$GITHUB_REF_NAME" dist/* --clobber

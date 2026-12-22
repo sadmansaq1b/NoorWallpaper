@@ -69,7 +69,7 @@ try:
     if not dry and sys.platform != "win32":
         check("window started the engine", wait_for(lambda: log().count(" started (pid") == 2))
         entry = (Path.home() / "Library/LaunchAgents/io.github.sadmansaq1b.noorwallpaper.plist"
-                 if sys.platform == "darwin" else Path.home() / ".config/autostart/noor-wallpaper.desktop")
+                 if sys.platform == "darwin" else Path.home() / ".config/autostart/noor-al-qalb.desktop")
         check("starts at login", entry.exists(), entry.read_text() if entry.exists() else "")
     window.kill()
     window.wait()

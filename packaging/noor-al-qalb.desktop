@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Noor Wallpaper
+Name=Noor al-Qalb
 GenericName=Set Mood
 Comment=A new wallpaper every day with an ayah and a hadith for your mood
-Exec=noor-wallpaper
-Icon=noor-wallpaper
+Exec=noor-al-qalb
+Icon=noor-al-qalb
 Categories=Utility;
 Terminal=false
-StartupWMClass=Noor-wallpaper
+StartupWMClass=Noor-al-qalb
