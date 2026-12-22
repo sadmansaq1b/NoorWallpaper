@@ -42,6 +42,7 @@ def set_wallpaper(path: Path):
 def lock(path: Path):
     import msvcrt
     fh = open(path, "a+")
+    fh.seek(0)  # always the same byte: "a+" opens at the end, which moves as the pid is written
     try:
         msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
     except OSError:
