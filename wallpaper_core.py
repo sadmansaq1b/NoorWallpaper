@@ -168,6 +168,7 @@ class Selection:
     what: str = "both"  # what to show of the two: "ayah", "hadith" or "both"
     language: str = "en"
     hadith_arabic: bool = True  # above a hadith that is alone, where there is room for it
+    hadith_grade: bool = False  # how authentic it is, below its reference
 
     @property
     def shown(self) -> list[dict]:
@@ -503,8 +504,8 @@ def text_fonts(language, what="both"):
             "hadith": lambda n: font("CormorantGaramond-Medium.ttf", round(n))}
 
 
-def grade_lines(d, hadith, f, width):
-    return wrap(d, hadith["grade"].upper(), f, width) if hadith.get("grade") else []
+def grade_lines(d, sel, f, width):
+    return wrap(d, sel.hadith["grade"].upper(), f, width) if sel.hadith_grade and sel.hadith.get("grade") else []
 
 
 def fit_text(d, sel: Selection, size):
@@ -520,7 +521,7 @@ def fit_text(d, sel: Selection, size):
         ar_lines = wrap(d, sel.ayah["arabic"], f_ar, col_w)
         mean_lines = wrap(d, quoted(sel.ayah["meaning"]), f_mean, col_w * 0.92)
         had_lines = wrap(d, sel.hadith["text"], f_had, col_w * 0.92)
-        grade = grade_lines(d, sel.hadith, f_ref, col_w * 0.8)
+        grade = grade_lines(d, sel, f_ref, col_w * 0.8)
         more = 0.32 if sel.language == "bn" else 0
         lh_ar, lh_mean, lh_had = 2.1 * f_ar.size, (1.32 + more) * f_mean.size, (1.36 + more) * f_had.size
         gap = 34 * u * (1.2 if sel.language == "bn" else 1)
@@ -545,7 +546,7 @@ def fit_one(d, sel: Selection, size):
         f_text = fonts["meaning"](40 * u) if ayah else fonts["hadith"]((38 if arabic else 47) * u)
         ar = wrap_even(d, arabic, f_ar, col_w) if arabic else []
         text = wrap_even(d, quoted(sel.ayah["meaning"]) if ayah else sel.hadith["text"], f_text, col_w * 0.94)
-        grade = [] if ayah else grade_lines(d, sel.hadith, fonts["small"](16 * k), col_w * 0.8)
+        grade = [] if ayah else grade_lines(d, sel, fonts["small"](16 * k), col_w * 0.8)
         lh_ar, lh_text = (2.05 if ayah else 1.7) * f_ar.size, (1.62 if sel.language == "bn" else 1.3) * f_text.size
         gap = (46 if ayah else 38) * u * (1.35 if sel.language == "bn" else 1)
         total = (70 * k + (66 if ar else 88) * k + len(ar) * lh_ar + (gap if ar else 0) + len(text) * lh_text + gap * 1.1
@@ -558,11 +559,11 @@ def fit_one(d, sel: Selection, size):
 def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
                      content=None, hijri_offset=-1, shuffle=0, background: Path | None = None,
                      text_side="right", seen=(), soft=True, what="both", short=False,
-                     language="en", hadith_arabic=True, light="day") -> tuple[Image.Image, Selection]:
+                     language="en", hadith_arabic=True, hadith_grade=False, light="day") -> tuple[Image.Image, Selection]:
     content = content or load_content(language=language)
     hijri = to_hijri(day, hijri_offset)
     sel = select(short_texts(content) if short else content, day, hijri, mood, shuffle, seen, language)
-    sel.what, sel.hadith_arabic = what, hadith_arabic
+    sel.what, sel.hadith_arabic, sel.hadith_grade = what, hadith_arabic, hadith_grade
     W, H = size
 
     if background:

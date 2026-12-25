@@ -57,6 +57,7 @@ DEFAULT_CONFIG = {
     "long_texts": False,
     "language": "en",
     "hadith_arabic": True,
+    "hadith_grade": False,
     "photos": "both",
     "hijri_offset": -1,
     "text_side": "right",
@@ -333,13 +334,13 @@ def current_picks(st) -> list[dict]:
     return [by_id[i] for i in st.get("current") or [] if i in by_id]
 
 
-def picks_text(picks) -> str:
+def picks_text(picks, grades=False) -> str:
     from wallpaper_core import quoted
 
     def one(x):
         if "arabic" not in x:
             arabic = f"{x['ar']}\n\n" if x.get("ar") else ""
-            grade = f", {x['grade']}" if x.get("grade") else ""
+            grade = f", {x['grade']}" if grades and x.get("grade") else ""
             return f"{arabic}{x['text']}\n({x['ref']}{grade})\n"
         by = f", {x['by']}" if x.get("by") else ""
         return f"{x['arabic']}\n\n{quoted(x['meaning'])}\n({x['ref']}{by})\n"
@@ -389,7 +390,7 @@ def light_now(cfg) -> str:
 
 def render_key(cfg, today, st, size, light="day") -> str:
     return (f"{picks_key(cfg, today, st)}|{st.get('bg') or '-'}|{size[0]}x{size[1]}|{cfg['hijri_offset']}"
-            f"|{cfg['text_side']}|{'soft' if cfg['soften_photos'] else 'plain'}|{cfg['language']}|{'arabic' if cfg['hadith_arabic'] else '-'}|{light}")
+            f"|{cfg['text_side']}|{'soft' if cfg['soften_photos'] else 'plain'}|{cfg['language']}|{'arabic' if cfg['hadith_arabic'] else '-'}|{'grade' if cfg['hadith_grade'] else '-'}|{light}")
 
 
 def set_wallpaper(path: Path):
@@ -430,7 +431,7 @@ def apply(force: bool = False) -> bool:
     opts = dict(hijri_offset=int(cfg["hijri_offset"]), shuffle=int(st["shuffle"]),
                 text_side=cfg["text_side"], seen=seen_before(st, pkey),
                 soft=bool(cfg["soften_photos"]), what=shows(cfg, st, today), short=not cfg["long_texts"],
-                language=cfg["language"], hadith_arabic=bool(cfg["hadith_arabic"]), light=light)
+                language=cfg["language"], hadith_arabic=bool(cfg["hadith_arabic"]), hadith_grade=bool(cfg["hadith_grade"]), light=light)
     try:
         img, sel = core.render_wallpaper(today, st["mood"], size, background=bg, **opts)
     except Exception:
@@ -596,7 +597,7 @@ def preview(date_s: str, mood: str | None):
     img, sel = core.render_wallpaper(day, mood, desktop.screen_size(), hijri_offset=int(cfg["hijri_offset"]),
                                      background=bg, text_side=cfg["text_side"], soft=bool(cfg["soften_photos"]),
                                      what=shows(cfg, {}, day), short=not cfg["long_texts"],
-                                     language=cfg["language"], hadith_arabic=bool(cfg["hadith_arabic"]))
+                                     language=cfg["language"], hadith_arabic=bool(cfg["hadith_arabic"]), hadith_grade=bool(cfg["hadith_grade"]))
     out_dir = HOME / "previews"
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"preview_{day}_{mood or 'none'}.png"

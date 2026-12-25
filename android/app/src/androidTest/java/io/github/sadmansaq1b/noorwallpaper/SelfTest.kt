@@ -92,14 +92,14 @@ class SelfTest : Instrumentation() {
         for ((w, h) in listOf(1080 to 2400, 1080 to 1920, 720 to 1280, 1080 to 2520, 1600 to 2560)) {
             val p = Painter(targetContext, w, h)
             fun test(a: Entry, b: Entry) {
-                val fill = p.fill(day, hijri, Selection(a, b, "overwhelmed", "x", "overwhelmed", "for when you feel overwhelmed", words = words))
+                val fill = p.fill(day, hijri, Selection(a, b, "overwhelmed", "x", "overwhelmed", "for when you feel overwhelmed", words = words, hadithGrade = true))
                 check(fill <= 1) { "${a.id} with ${b.id} at ${w}x$h fills $fill" }
                 worst = maxOf(worst, fill)
             }
             content.ayat.forEach { test(it, longHadith[0]) }
             content.hadith.forEach { test(longAyat[0], it) }
             for ((a, b) in longAyat.take(80).zip(content.hadith.sortedByDescending { it.text.length + it.arabic.length }.take(80))) for (what in listOf("ayah", "hadith")) {
-                val fill = p.fill(day, hijri, Selection(a, b, null, "x", "x", "Jumu'ah · read Surah al-Kahf", what, words))
+                val fill = p.fill(day, hijri, Selection(a, b, null, "x", "x", "Jumu'ah · read Surah al-Kahf", what, words, hadithGrade = true))
                 check(fill <= 1) { "$what alone, ${a.id} or ${b.id}, at ${w}x$h fills $fill" }
             }
         }

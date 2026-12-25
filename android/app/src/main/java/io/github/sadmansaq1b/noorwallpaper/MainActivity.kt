@@ -445,6 +445,7 @@ class MainActivity : Ui() {
                 }
             }) { chooseHijri() },
             switch("Arabic for hadith", "When a hadith is alone", { Engine.load(this).hadithArabic }) { change(redraw = true) { hadithArabic = !hadithArabic } },
+            switch("Hadith grade", "How authentic it is, such as sahih", { Engine.load(this).hadithGrade }) { change(redraw = true) { hadithGrade = !hadithGrade } },
             switch("Light follows the day", "Cool at dawn, warm at sunset, dark at night", { Engine.load(this).light }) { change(redraw = true) { light = !light } },
         ))
         page.gap(22)
@@ -524,7 +525,7 @@ class MainActivity : Ui() {
 
     private fun copyText() {
         val texts = picks() ?: return
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Noor", Engine.shareText(texts)))
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Noor", Engine.shareText(texts, Engine.load(this).hadithGrade)))
         say("Copied")
     }
 

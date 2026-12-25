@@ -93,7 +93,7 @@ for size in ((1366, 768), (1920, 1080)):
     pairs += [("bn", a, h) for a in sorted(bangla["ayat"], key=lambda x: -len(x["arabic"]) - len(x["meaning"]))[:40]
               for h in sorted(bangla["hadith"], key=lambda x: -len(x["text"]))[:2]]
     for language, a, h in pairs:
-        total = core.fit_text(d, core.Selection(a, h, language=language), size)[1]
+        total = core.fit_text(d, core.Selection(a, h, language=language, hadith_grade=True), size)[1]
         if total > size[1] * 0.92:
             errors.append(f"{a['id']} with {h['id']} is too tall at {size[0]}x{size[1]}")
 
@@ -101,7 +101,7 @@ for size in ((1366, 768), (1920, 1080)):
 for size in ((1366, 768), (1920, 1080)):
     for language, kind, what in ((g, *k) for g in ("en", "bn") for k in (("ayat", "ayah"), ("hadith", "hadith"))):
         for x in sorted((bangla if language == "bn" else content)[kind], key=lambda x: core.length(x) + len(x.get("ar", "")) / 80)[-60:]:
-            total = core.fit_one(d, core.Selection(x, x, what=what, language=language), size)[1]
+            total = core.fit_one(d, core.Selection(x, x, what=what, language=language, hadith_grade=True), size)[1]
             if total > size[1] * 0.94:
                 errors.append(f"{x['id']} alone is too tall at {size[0]}x{size[1]} ({total:.0f})")
 for m, short in ((m, s) for s in map(core.short_texts, (content, bangla)) for m in engine.MOODS):

@@ -58,8 +58,9 @@ class Selection(
     val words: Bangla? = null,
     /** The Arabic above a hadith that is alone. */
     val hadithArabic: Boolean = true,
+    val hadithGrade: Boolean = false,
 ) {
-    fun only(what: String, arabic: Boolean = true) = Selection(ayah, hadith, mood, ayahReason, hadithReason, label, what, words, arabic)
+    fun only(what: String, arabic: Boolean = true, grade: Boolean = false) = Selection(ayah, hadith, mood, ayahReason, hadithReason, label, what, words, arabic, grade)
     val shown get() = listOfNotNull(ayah.takeIf { what != "hadith" }, hadith.takeIf { what != "ayah" })
 }
 

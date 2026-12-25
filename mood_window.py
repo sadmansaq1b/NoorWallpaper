@@ -421,6 +421,7 @@ class App:
             ("Language", "The published translations, with the Arabic as always",
              ("language", {"en": "English", "bn": "বাংলা"})),
             ("Arabic for hadith", "When a hadith is alone on the wallpaper", ("hadith_arabic", None)),
+            ("Hadith grade", "How authentic it is, such as sahih, below its reference", ("hadith_grade", None)),
             ("Short texts only", "Easier to read at a glance", ("long_texts", None)),
             ("Text on the", "Your icons stay clear on the other side", ("text_side", {"left": "Left", "right": "Right"})),
             ("Today's Hijri date", f"{hijri(-1)} in Bangladesh, {hijri(0)} in Saudi Arabia",
@@ -429,7 +430,7 @@ class App:
             ("Soften photos", "A gentler finish for tender moods", ("soften_photos", None)),
             ("Light follows the day", "Cool at dawn, warm at sunset, dark at night", ("light_follows_day", None)),
         ]
-        each = 48
+        each = 46
         box = self.card(page, INNER, each * len(rows) + 8)
         box.pack()
         for i, (name, about, (key, options)) in enumerate(rows):
@@ -564,7 +565,7 @@ class App:
     def copy_text(self):
         if picks := self._picks():
             self.root.clipboard_clear()
-            self.root.clipboard_append(engine.picks_text(picks))
+            self.root.clipboard_append(engine.picks_text(picks, self.cfg["hadith_grade"]))
             self.root.update()
             self.say("Copied")
 

@@ -140,6 +140,7 @@ Most of these are in the window under Settings.
 | `show` | `"turns"` | `"turns"` is an ayah one day and a hadith the next. Or `"ayah"`, `"hadith"`, `"both"` |
 | `language` | `"en"` | `"bn"` for Bangla. Only texts with a published Bangla translation are shown |
 | `hadith_arabic` | `true` | Show the Arabic of a hadith that is alone on the wallpaper |
+| `hadith_grade` | `false` | Show how authentic a hadith is, such as sahih, below its reference |
 | `light_follows_day` | `false` | Cooler at dawn, warmer at sunset, darker at night |
 | `long_texts` | `false` | `true` also uses the long texts, in smaller letters |
 | `photos` | `"both"` | `"mine"` uses only your photos, `"noor"` only the ones it came with |

@@ -218,7 +218,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         val words = wrap(marks(sel.hadith.text).let { if (alone && it.first() !in "'\"“‘") "“$it”" else it }, hadith)
         val ayahRef = wrap(marks(sel.ayah.ref).uppercase(Locale.ENGLISH), ref)
         val hadithRef = wrap(marks(sel.hadith.ref).uppercase(Locale.ENGLISH), ref)
-        val gradeLines = if (sel.hadith.grade.isEmpty()) emptyList() else wrap(sel.hadith.grade.uppercase(Locale.ENGLISH), grade)
+        val gradeLines = if (!sel.hadithGrade || sel.hadith.grade.isEmpty()) emptyList() else wrap(sel.hadith.grade.uppercase(Locale.ENGLISH), grade)
         val arabicLines = if (arabicText.isEmpty()) emptyList() else wrap(arabicText, hadithArabic)
         val hadithHead = if (bn != null) bn.hadith + (if (sel.mood != null && sel.hadithReason == sel.mood) "  ·  ${bn.name("labels", sel.mood)}" else "")
             else "HADITH" + if (sel.mood != null && sel.hadithReason == sel.mood) "  ·  ${sel.mood.uppercase(Locale.ENGLISH)}" else ""

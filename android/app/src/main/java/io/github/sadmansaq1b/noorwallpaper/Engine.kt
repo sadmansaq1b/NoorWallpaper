@@ -45,6 +45,8 @@ object Engine {
             get() = if (words == "bn") "bn" else "en"
             set(v) { words = v }
         var hadithArabic by flag("hadith_arabic", true)
+        /** How authentic a hadith is, below its reference. */
+        var hadithGrade by flag("hadith_grade")
         /** The photo cooler at dawn, warmer at sunset and darker at night. */
         var light by flag("light_follows_day")
         /** Which photos to use: "both", "mine" or "noor". */
@@ -137,7 +139,7 @@ object Engine {
         val photo = choosePhoto(ctx, st)
         val size = screen(ctx)
         val light = if (st.light) Prayer.light(Instant.now(), Look(ctx).city).first else "day"
-        val key = "$today|${st.mood ?: "-"}|${st.shuffle}|$photo|${size.x}x${size.y}|${st.hijriOffset}|${st.language}|${st.hadithArabic}|$light|${st.show}|${if (st.long) "long" else "short"}|${st.where}"
+        val key = "$today|${st.mood ?: "-"}|${st.shuffle}|$photo|${size.x}x${size.y}|${st.hijriOffset}|${st.language}|${st.hadithArabic}|${st.hadithGrade}|$light|${st.show}|${if (st.long) "long" else "short"}|${st.where}"
         if (!force && st.lastRendered == key) {
             save(ctx, st)
             return false
@@ -152,7 +154,7 @@ object Engine {
 
         val hijri = toHijri(today, st.hijriOffset)
         val content = Content.get(ctx, st.language).let { if (st.long) it else it.short }
-        val sel = content.select(today, hijri, st.mood, st.shuffle, seen).only(what, st.hadithArabic)
+        val sel = content.select(today, hijri, st.mood, st.shuffle, seen).only(what, st.hadithArabic, st.hadithGrade)
         val shown = sel.shown.map { it.id }
         val painter = Painter(ctx, size.x, size.y)
         val bitmap = painter.paint(today, hijri, sel, photo, light = light)
@@ -190,8 +192,8 @@ object Engine {
         strings(st.list("current")).mapNotNull { Content.get(ctx, st.language)[it] ?: Content.get(ctx)[it] }
     }
 
-    fun shareText(texts: List<Entry>) = texts.joinToString("\n") {
-        if (it.meaning.isEmpty()) (if (it.arabic.isEmpty()) "" else "${it.arabic}\n\n") + "${it.text}\n(${it.ref}${if (it.grade.isEmpty()) "" else ", ${it.grade}"})\n"
+    fun shareText(texts: List<Entry>, grades: Boolean) = texts.joinToString("\n") {
+        if (it.meaning.isEmpty()) (if (it.arabic.isEmpty()) "" else "${it.arabic}\n\n") + "${it.text}\n(${it.ref}${if (!grades || it.grade.isEmpty()) "" else ", ${it.grade}"})\n"
         else "${it.text}\n\n“${it.meaning}”\n(${it.ref}${if (it.by.isEmpty()) "" else ", ${it.by}"})\n"
     }
 
