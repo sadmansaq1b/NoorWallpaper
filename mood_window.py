@@ -37,7 +37,7 @@ LABELS = {
 }
 FONTS = [ROOT / "fonts" / f for f in ("CormorantGaramond-Medium.ttf", "Inter-Regular.ttf", "Inter-SemiBold.ttf",
                                   "TiroBangla-Regular.ttf")]  # the last for the word বাংলা
-WIDTH, HEIGHT, SIDE_W, PAD = 960, 690, 176, 32
+WIDTH, HEIGHT, SIDE_W, PAD = 960, 700, 176, 32
 INNER = WIDTH - SIDE_W - 2 * PAD  # 720
 SITE = "https://sif8.com"
 REPO = "https://github.com/sadmansaq1b/noor-al-qalb"
@@ -430,7 +430,7 @@ class App:
             ("Soften photos", "A gentler finish for tender moods", ("soften_photos", None)),
             ("Light follows the day", "Cool at dawn, warm at sunset, dark at night", ("light_follows_day", None)),
         ]
-        each = 46
+        each = 44
         box = self.card(page, INNER, each * len(rows) + 8)
         box.pack()
         for i, (name, about, (key, options)) in enumerate(rows):
