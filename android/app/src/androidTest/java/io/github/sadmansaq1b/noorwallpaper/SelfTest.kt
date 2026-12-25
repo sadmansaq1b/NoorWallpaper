@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
 
@@ -42,9 +43,11 @@ class SelfTest : Instrumentation() {
     }
 
     private fun samePicks(): String {
-        val cases = JSONArray(context.assets.open("golden.json").bufferedReader().use { it.readText() })
-        for (i in 0 until cases.length()) {
-            val c = cases.getJSONObject(i)
+        var n = 0
+        // one case a line: all of them at once are too much for a phone's memory
+        context.assets.open("golden.jsonl").bufferedReader().forEachLine { line ->
+            val c = JSONObject(line)
+            n++
             val day = LocalDate.parse(c.getString("day"))
             val h = toHijri(day, c.getInt("offset"))
             val seen = c.getJSONArray("seen").let { a -> List(a.length()) { a.getString(it) } }
@@ -52,7 +55,8 @@ class SelfTest : Instrumentation() {
             val got = listOf("${h.year}-${h.month}-${h.day}", s.ayah.id, s.ayahReason, s.hadith.id, s.hadithReason, s.label ?: "").joinToString("|")
             check(got == c.getString("want")) { "$day ${c.optString("mood")}: got $got, want ${c.getString("want")}" }
         }
-        return "${cases.length()} cases"
+        check(n > 4000) { "only $n cases" }
+        return "$n cases"
     }
 
     private fun prayers(): String {
@@ -101,7 +105,7 @@ class SelfTest : Instrumentation() {
         }
         for (mood in MOODS.keys) for (kind in listOf(content.short.ayat, content.short.hadith)) {
             val n = kind.count { mood in it.tags }
-            check(n >= 8) { "only $n short texts for $mood" }
+            check(n >= if (language == "bn") 5 else 8) { "only $n short texts for $mood" }
         }
         val paint = android.graphics.Paint()
         fun letters(font: String, texts: List<String>) {

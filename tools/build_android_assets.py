@@ -94,9 +94,9 @@ def main():
     test = SRC / "androidTest" / "assets"
     test.mkdir(parents=True, exist_ok=True)
     cases = golden()
-    (test / "golden.json").write_text(json.dumps(cases, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (test / "golden.jsonl").write_text("\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in cases), encoding="utf-8")
     (test / "prayers.json").write_text(json.dumps(prayers()), encoding="utf-8")
-    print(f"photos {size / 1e6:.0f} MB, {len(cases)} test cases, {(test / 'golden.json').stat().st_size / 1e6:.0f} MB")
+    print(f"photos {size / 1e6:.0f} MB, {len(cases)} test cases, {(test / 'golden.jsonl').stat().st_size / 1e6:.0f} MB")
 
 
 if __name__ == "__main__":
