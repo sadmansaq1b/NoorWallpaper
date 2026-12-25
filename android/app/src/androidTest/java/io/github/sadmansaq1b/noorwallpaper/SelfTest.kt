@@ -110,8 +110,8 @@ class SelfTest : Instrumentation() {
         val paint = android.graphics.Paint()
         fun letters(font: String, texts: List<String>) {
             paint.typeface = android.graphics.Typeface.createFromAsset(targetContext.assets, "fonts/$font")
-            val lost = texts.flatMap { it.asIterable() }.toSet().filter { !it.isWhitespace() && it != 'ﷺ' && !paint.hasGlyph(it.toString()) }
-            // hasGlyph also accepts the phone's own fonts, so this only finds what would be an empty box
+            val lost = texts.flatMap { it.asIterable() }.toSet().filter { !it.isWhitespace() && Character.getType(it) != Character.FORMAT.toInt() && it != 'ﷺ' && !paint.hasGlyph(it.toString()) }
+            // Joining marks (FORMAT) are invisible. hasGlyph also accepts the phone's own fonts, so this only finds what would be an empty box
             check(lost.isEmpty()) { "$font lacks ${lost.map { "U+%04X".format(it.code) }}" }
         }
         letters("AmiriQuran.ttf", content.ayat.map { it.text.replace('\u065E', '\u08F1') })
