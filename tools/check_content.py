@@ -41,6 +41,23 @@ for x in library["ayat"]:
         errors.append(f"{x['id']}: Arabic or reference differs from quran.json. "
                       "Don't edit library.json; run `python tools/build_library.py`.")
 
+# bangla.json: only for texts there are, with every name the references need
+bangla = core.load_content(language="bn")
+raw = json.loads((ROOT / "bangla.json").read_text(encoding="utf-8"))
+for kind in ("ayat", "hadith"):
+    if len(raw[kind]) != len(bangla[kind]):
+        errors.append(f"bangla.json has {kind} that aren't in library.json. Run `python tools/build_library.py`.")
+for tag in [*core.OCCASION_LABELS, *core.MOODS]:
+    if tag not in core.bangla_words()["labels"]:
+        errors.append(f"words_bn.json has no label for {tag}")
+fonts_bn = {n: core.arfont(n, 27) for n in ("TiroBangla-Regular.ttf", "HindSiliguri-Regular.ttf", "Amiri-Regular.ttf")}
+for kind in ("ayat", "hadith"):
+    for x in bangla[kind]:
+        for name, text in (("TiroBangla-Regular.ttf", x.get("text", x.get("meaning"))), ("Amiri-Regular.ttf", x.get("ar", "")),
+                           ("HindSiliguri-Regular.ttf", (x["ref"] + x.get("grade", "")).upper())):
+            if text and any(i.codepoint == 0 for i, _ in fonts_bn[name].shape(text)):
+                errors.append(f"{x['id']} in Bangla: {name} cannot draw all of it")
+
 content = core.load_content()
 valid = set(core.OCCASION_LABELS) | set(engine.MOODS) | {"general"}
 ar = core.arfont("AmiriQuran.ttf", 46)
@@ -72,21 +89,22 @@ for kind in ("ayat", "hadith"):
 for size in ((1366, 768), (1920, 1080)):
     d = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     longest = sorted(content["hadith"], key=lambda x: -len(x["text"]))[:3]
-    for a in sorted(content["ayat"], key=lambda x: -len(x["arabic"]) - len(x["meaning"]))[:40]:
-        for h in longest:
-            total = core.fit_text(d, core.Selection(a, h), size)[1]
-            if total > size[1] * 0.92:
-                errors.append(f"{a['id']} with {h['id']} is too tall at {size[0]}x{size[1]}")
+    pairs = [("en", a, h) for a in sorted(content["ayat"], key=lambda x: -len(x["arabic"]) - len(x["meaning"]))[:40] for h in longest]
+    pairs += [("bn", a, h) for a in sorted(bangla["ayat"], key=lambda x: -len(x["arabic"]) - len(x["meaning"]))[:40]
+              for h in sorted(bangla["hadith"], key=lambda x: -len(x["text"]))[:2]]
+    for language, a, h in pairs:
+        total = core.fit_text(d, core.Selection(a, h, language=language), size)[1]
+        if total > size[1] * 0.92:
+            errors.append(f"{a['id']} with {h['id']} is too tall at {size[0]}x{size[1]}")
 
 # and any text alone, in the large letters
 for size in ((1366, 768), (1920, 1080)):
-    for kind, what in (("ayat", "ayah"), ("hadith", "hadith")):
-        for x in sorted(content[kind], key=core.length)[-60:]:
-            total = core.fit_one(d, core.Selection(x, x, what=what), size)[1]
+    for language, kind, what in ((g, *k) for g in ("en", "bn") for k in (("ayat", "ayah"), ("hadith", "hadith"))):
+        for x in sorted((bangla if language == "bn" else content)[kind], key=lambda x: core.length(x) + len(x.get("ar", "")) / 80)[-60:]:
+            total = core.fit_one(d, core.Selection(x, x, what=what, language=language), size)[1]
             if total > size[1] * 0.94:
                 errors.append(f"{x['id']} alone is too tall at {size[0]}x{size[1]} ({total:.0f})")
-short = core.short_texts(content)
-for m in engine.MOODS:
+for m, short in ((m, s) for s in map(core.short_texts, (content, bangla)) for m in engine.MOODS):
     for kind in short:
         if (n := sum(m in x["tags"] for x in short[kind])) < 5:
             errors.append(f"only {n} short {kind} for {m}")

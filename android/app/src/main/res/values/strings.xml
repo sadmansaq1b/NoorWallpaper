@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_name">Time and weather</string>
-    <string name="widget_about">Time, date, Hijri date and weather. Change its look in the app.</string>
+    <string name="widget_name">Time and prayer</string>
+    <string name="widget_about">Time, dates, next prayer, days to Ramadan and weather. Change its look in the app.</string>
 </resources>

@@ -1,4 +1,4 @@
-"""The time and weather on the desktop: a small see-through window of its own, behind all others.
+"""The time, next prayer and weather on the desktop: a small see-through window of its own, behind all others.
 
 It is a process of its own (engine.py -widget), started by the engine and the Noor window while it is
 on, so the engine stays small for those who don't use it. Changes in config.json show within a second.
@@ -29,6 +29,22 @@ def shows_weather(look) -> bool:
     return bool(look["weather"] and look["city"])
 
 
+def shows_prayer(look) -> bool:
+    return bool(look["prayer"] and look["city"])
+
+
+def prayer_line(look, now: dt.datetime) -> tuple[str, str] | None:
+    """The next prayer: its name, then its time on this computer's clock and how long until then."""
+    import prayer
+    now = now.astimezone()
+    found = prayer.next_prayer(now, look["city"]["lat"], look["city"]["lon"], look["method"], look["hanafi"])
+    if not found:
+        return None
+    at, left = found[1].astimezone(), int((found[1] - now).total_seconds() + 59) // 60
+    clock = f"{at:%H:%M}" if desktop.clock24() else f"{at:%I:%M %p}".lstrip("0")
+    return found[0], f"{clock}  ·  in " + (f"{left // 60} h {left % 60} min" if left >= 60 else f"{left} min")
+
+
 def draw(look: dict, now: dt.datetime, hijri_offset: int, weather: dict | None, k: float, waiting=True) -> Image.Image:
     """The widget as an RGBA picture. k is 1 on a screen 1080 pixels high."""
     from weather import sky
@@ -51,6 +67,11 @@ def draw(look: dict, now: dt.datetime, hijri_offset: int, weather: dict | None, 
         dates.append(f"{day} {core.HIJRI_MONTHS[m - 1]} {y}")
     if dates:
         rows.append((30 * k, [text("  ·  ".join(dates), f_small, 225)]))
+    if shows_prayer(look) and (line := prayer_line(look, now)):
+        rows.append((36 * k, [text(line[0], f_temp), text("", f_small)[:4] + (10 * k,), text(line[1], f_small, 225)]))
+    if look["ramadan"]:
+        from prayer import ramadan
+        rows.append((30 * k, [text(ramadan(now.date(), hijri_offset), f_small, 225)]))
     if shows_weather(look):
         if weather:
             words, name = sky(weather["code"], weather["day"])

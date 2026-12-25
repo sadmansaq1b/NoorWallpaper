@@ -1,4 +1,5 @@
-"""Builds library.json: the large set of ayat and hadith, next to the hand-written content.json.
+"""Builds library.json, the large set of ayat and hadith next to the hand-written content.json, and
+bangla.json, their published Bangla translations.
 
 What goes in is chosen by hand in sources/:
     picks_quran.txt    passages and their moods
@@ -9,7 +10,8 @@ The words are never edited here:
     Arabic      quran.json, the same text the rest of the project uses
     meanings    QuranEnc.com, Rowwad Translation Center; Saheeh International where Rowwad's
                 text has footnote numbers inside it
-    hadith      HadeethEnc.com, the published English title of each hadith
+    hadith      HadeethEnc.com, the published English title of each hadith, its Arabic title and its grade
+    Bangla      the same sites: Rowwad Translation Center for the Qur'an, and the Bangla title and grade
 Both sites allow republishing if the text is unchanged and credited, so a passage that would
 need editing (footnote numbers, half a sentence, an unclosed quote) is left out instead.
 
@@ -30,10 +32,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 SRC = ROOT / "sources"
 QE = "https://quranenc.com/api/v1/translation"
-HE = "https://hadeethenc.com/api/v1/hadeeths/one/?language=en&id="
+HE = "https://hadeethenc.com/api/v1/hadeeths/one/?language={}&id="
+BANGLA = "bengali_rwwad"
 TRANSLATIONS = [("english_rwwad", "Rowwad Translation Center"), ("english_saheeh", "Saheeh International")]
-MAX_EN, MAX_AR = 300, 330  # longer passages would shrink the text too far on screen
-SENTENCE_END = re.compile(r"[.!?][\"”’'\])]*$")
+MAX_EN, MAX_AR, MAX_BN = 300, 330, 330  # longer passages would shrink the text too far on screen
+SENTENCE_END = re.compile(r"[.!?।][\"”’'\])]*$")
 BOOKS = [("bukh", "Sahih al-Bukhari"), ("muslim", "Sahih Muslim"), ("t[ei]rm", "Jami' at-Tirmidhi"),
          ("abu da", "Sunan Abi Dawud"), ("nas", "Sunan an-Nasa'i"), ("ibn maj", "Sunan Ibn Majah"),
          ("maa?lik", "Muwatta Malik"), ("ahmad", "Musnad Ahmad"), ("haa?kim", "al-Hakim"),
@@ -46,7 +49,9 @@ def get(url):
         try:
             with urllib.request.urlopen(req, timeout=40) as r:
                 return json.load(r)
-        except OSError:
+        except OSError as e:
+            if getattr(e, "code", None) == 404:
+                return None  # not translated
             if attempt == 2:
                 raise
 
@@ -89,10 +94,7 @@ def build_ayat(cache):
     out = []
     for key, who in TRANSLATIONS:
         surahs = sorted({p[1] for p in picks})
-        with cf.ThreadPoolExecutor(6) as ex:
-            text = {(int(v["sura"]), int(v["aya"])): v["translation"].strip()
-                    for r in ex.map(lambda s: cached(cache, f"{key}_{s}.json", f"{QE}/sura/{key}/{s}"), surahs)
-                    for v in r["result"]}
+        text = surahs_of(cache, key, surahs)
         for tags, s, first, last, whole in picks:
             i = first
             while i <= last:
@@ -109,6 +111,19 @@ def build_ayat(cache):
                                 "by": who, "tags": tags})
                 i = j + 1
     return sorted(out, key=lambda x: [int(n) for n in re.findall(r"\d+", x["id"])])
+
+
+def surahs_of(cache, key, numbers):
+    """{(surah, ayah): meaning} of one translation."""
+    with cf.ThreadPoolExecutor(6) as ex:
+        return {(int(v["sura"]), int(v["aya"])): v["translation"].strip()
+                for r in ex.map(lambda s: cached(cache, f"{key}_{s}.json", f"{QE}/sura/{key}/{s}"), numbers)
+                for v in r["result"]}
+
+
+def hadiths(cache, language, ids):
+    with cf.ThreadPoolExecutor(6) as ex:
+        return list(ex.map(lambda i: cached(cache, f"hadith_{language}_{i}.json", HE.format(language) + i), ids))
 
 
 def book_names(attribution):
@@ -128,16 +143,35 @@ def build_hadith(cache):
                 if t not in tags_of.setdefault(i, []):
                     tags_of[i].append(t)
     ids = sorted(tags_of, key=int)
-    with cf.ThreadPoolExecutor(6) as ex:
-        rows = list(ex.map(lambda i: cached(cache, f"hadith_{i}.json", HE + i), ids))
     out = []
-    for i, r in zip(ids, rows):
+    for i, r, ar in zip(ids, hadiths(cache, "en", ids), hadiths(cache, "ar", ids)):
         book = book_names(r["attribution"])
         if not book:
             sys.exit(f"hadith {i}: no book name for {r['attribution']!r}")
         out.append({"id": f"he{i}", "text": r["title"].strip(), "ref": f"{book}  ·  HadeethEnc {i}",
-                    "grade": r["grade"], "tags": tags_of[i]})
+                    "grade": r["grade"].strip(), "ar": ar["title"].strip(), "tags": tags_of[i]})
     return out
+
+
+def build_bangla(cache, lib):
+    """The Bangla of whole ayat and of hadith, by id. As in English, what would need editing is left out:
+    footnote numbers, half a sentence, or Arabic inside the Bangla."""
+    def fine(t):
+        return (len(t) <= MAX_BN and not re.search(r"\d|[\u0600-\u06ff]|\n", t)
+                and t.count("“") == t.count("”") and t.count("[") == t.count("]"))
+    from build_content import AYAT
+    wanted = {x["id"]: [int(n) for n in re.findall(r"\d+", x["id"])] for x in lib["ayat"]}
+    for i, (segs, _, _) in enumerate(AYAT):
+        numbers = sorted({seg[1] for seg in segs})
+        if all(len(seg) == 2 for seg in segs) and numbers == list(range(numbers[0], numbers[-1] + 1)):
+            wanted[f"a{i + 1:02d}"] = [segs[0][0], numbers[0], numbers[-1]]
+    text = surahs_of(cache, BANGLA, sorted({w[0] for w in wanted.values()}))
+    ayat = {i: " ".join(text[s, a] for a in range(first, (last or [first])[0] + 1)) for i, (s, first, *last) in wanted.items()}
+    ids = [x["id"][2:] for x in lib["hadith"]]
+    hadith = {f"he{i}": {"text": r["title"].strip(), "grade": r["grade"].strip()}
+              for i, r in zip(ids, hadiths(cache, "bn", ids)) if r}
+    return ({i: t for i, t in sorted(ayat.items()) if fine(t) and SENTENCE_END.search(t)},
+            {i: r for i, r in hadith.items() if fine(r["text"])})
 
 
 def main():
@@ -151,19 +185,27 @@ def main():
         "about": {
             "retrieved": dt.date.today().isoformat(),
             "meanings": [f"QuranEnc.com, {who}, version {versions[key]}" for key, who in TRANSLATIONS],
-            "hadith": "HadeethEnc.com, English",
+            "hadith": "HadeethEnc.com, English and Arabic",
             "terms": "Meanings and hadith are republished unmodified under the terms of QuranEnc.com and "
                      "HadeethEnc.com. Don't edit them. See NOTICE.md.",
         },
         "ayat": build_ayat(args.cache),
         "hadith": build_hadith(args.cache),
     }
+    bn_version = next(t["version"] for t in get(f"{QE}s/list/bn")["translations"] if t["key"] == BANGLA)
+    bn_ayat, bn_hadith = build_bangla(args.cache, lib)
+    bangla = {"about": {**lib["about"], "meanings": f"QuranEnc.com, Rowwad Translation Center, Bangla, version {bn_version}",
+                        "hadith": "HadeethEnc.com, Bangla"}, "ayat": bn_ayat, "hadith": bn_hadith}
+    pairs = lambda d: ",\n".join(json.dumps(k) + ": " + json.dumps(v, ensure_ascii=False) for k, v in d.items())
+    (ROOT / "bangla.json").write_text(
+        '{"about": ' + json.dumps(bangla["about"], ensure_ascii=False) + ',\n"ayat": {\n' + pairs(bn_ayat)
+        + '\n},\n"hadith": {\n' + pairs(bn_hadith) + "\n}}\n", encoding="utf-8", newline="\n")
     # one entry per line: small file, readable diffs
     rows = lambda xs: ",\n".join(json.dumps(x, ensure_ascii=False) for x in xs)
     (ROOT / "library.json").write_text(
         '{"about": ' + json.dumps(lib["about"], ensure_ascii=False) + ',\n"ayat": [\n' + rows(lib["ayat"])
         + '\n],\n"hadith": [\n' + rows(lib["hadith"]) + "\n]}\n", encoding="utf-8", newline="\n")
-    print(len(lib["ayat"]), "ayat,", len(lib["hadith"]), "hadith")
+    print(len(lib["ayat"]), "ayat,", len(lib["hadith"]), "hadith; in Bangla", len(bn_ayat), "and", len(bn_hadith))
 
 
 if __name__ == "__main__":

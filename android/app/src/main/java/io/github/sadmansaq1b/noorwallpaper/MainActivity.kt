@@ -294,7 +294,7 @@ class MainActivity : Ui() {
 
     // ── Widget ──
     private fun widget(page: LinearLayout) {
-        title(page, "Time and weather", "A widget for your home screen. This is how it will look.")
+        title(page, "Time and prayer", "A widget for your home screen. This is how it will look.")
         val stage = FrameLayout(this).apply { round(this, 24) }
         val behind = picture(24)
         stage.addView(behind, MATCH_PARENT, MATCH_PARENT)
@@ -319,7 +319,7 @@ class MainActivity : Ui() {
         page.addView(section("Show"))
         fun part(name: String, on: Look.() -> Boolean, flip: Look.() -> Unit) = switch(name, null, { Look(this).on() }) {
             val l = Look(this)
-            if (l.on() && listOf(l.time, l.date, l.hijri, l.showsWeather).count { it } == 1) say("Keep at least one of these on")
+            if (l.on() && listOf(l.time, l.date, l.hijri, l.showsWeather, l.showsPrayer, l.ramadan).count { it } == 1) say("Keep at least one of these on")
             else look(flip)
         }
         page.addView(card(
@@ -328,17 +328,28 @@ class MainActivity : Ui() {
             part("Hijri date", { hijri }) { hijri = !hijri },
             part("Weather", { showsWeather }) {
                 if (weather) { weather = false; now = null }
-                else if (city == null) askCity()
+                else if (city == null) askCity { weather = true }
                 else { weather = true; fetchWeather() }
             },
+            part("Next prayer", { showsPrayer }) { if (city == null) { askCity { prayer = true } } else { prayer = !prayer } },
+            part("Days to Ramadan", { ramadan }) { ramadan = !ramadan },
         ))
         val more = card(
             choice("City", { Look(this).city?.name.orEmpty() }) { askCity() },
             segmentRow("Degrees", linkedMapOf("c" to "°C", "f" to "°F"), { if (Look(this).fahrenheit) "f" else "c" }) { look { fahrenheit = it == "f" } },
         )
         page.addView(more, wide(10))
-        live { more.visibility = if (Look(this).showsWeather) View.VISIBLE else View.GONE }
-        page.addView(asButton(text("Weather data by Open-Meteo.com. It is off until you choose a city. Then the app asks for that city's weather about once an hour, and uses the internet for nothing else.", 12f, MUTED)
+        live { more.visibility = if (Look(this).showsWeather || Look(this).showsPrayer) View.VISIBLE else View.GONE }
+        val prayers = card(
+            segmentRow("Asr", linkedMapOf("h" to "Hanafi", "s" to "Standard"), { if (Look(this).hanafi) "h" else "s" }) { look { hanafi = it == "h" } },
+            choice("Fajr and Isha", { Prayer.METHODS[Look(this).method].orEmpty().substringBefore(" (") }) {
+                val keys = Prayer.METHODS.keys.toList()
+                choose("Fajr and Isha as in", Prayer.METHODS.values.toList(), keys.indexOf(Look(this).method)) { look { method = keys[it] } }
+            },
+        )
+        page.addView(prayers, wide(10))
+        live { prayers.visibility = if (Look(this).showsPrayer) View.VISIBLE else View.GONE }
+        page.addView(asButton(text("Prayer times are worked out on your phone and can differ from your mosque's by a few minutes. The internet is only used to find your city and, with Weather on, for its weather about once an hour, from Open-Meteo.com.", 12f, MUTED)
             .apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(10), dp(4), dp(10)) }) { web(Weather.SITE) }, wide())
 
         page.gap(14)
@@ -365,7 +376,7 @@ class MainActivity : Ui() {
             .setPositiveButton("OK", null).show()
     }
 
-    private fun askCity() {
+    private fun askCity(then: Look.() -> Unit = {}) {
         val name = EditText(this).apply {
             hint = "For example Dhaka"
             isSingleLine = true
@@ -374,28 +385,28 @@ class MainActivity : Ui() {
         }
         val box = FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(name) }
         val d = AlertDialog.Builder(this).setTitle("Which city?").setView(box)
-            .setPositiveButton("Search") { _, _ -> findCity(name.text.toString()) }
+            .setPositiveButton("Search") { _, _ -> findCity(name.text.toString(), then) }
             .setNegativeButton("Cancel", null).create()
-        name.setOnEditorActionListener { _, _, _ -> d.dismiss(); findCity(name.text.toString()); true }
+        name.setOnEditorActionListener { _, _, _ -> d.dismiss(); findCity(name.text.toString(), then); true }
         @Suppress("DEPRECATION")
         d.window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         d.show()
         name.requestFocus()
     }
 
-    private fun findCity(name: String) {
+    private fun findCity(name: String, then: Look.() -> Unit) {
         if (name.isBlank()) return
         say("Looking for ${name.trim()}…", stay = true)
         thread {
             val found = try { Weather.search(name) } catch (e: Exception) { Log.w(Engine.TAG, "city search failed: $e"); null }
             MAIN.post {
-                if (found == null) say("Couldn't reach the weather service. Are you online?", bad = true)
+                if (found == null) say("Couldn't reach the city search. Are you online?", bad = true)
                 else if (found.isEmpty()) say("No city called ${name.trim()}. Try its English name.", bad = true)
                 else {
                     say("")
                     if (!isFinishing && !isDestroyed) choose("Which one?", found.map { it.place }, -1) {
-                        look { city = found[it]; weather = true }
-                        fetchWeather()
+                        look { city = found[it]; then() }
+                        if (Look(this).showsWeather) fetchWeather()
                     }
                 }
             }
@@ -421,6 +432,10 @@ class MainActivity : Ui() {
                 val keys = SHOWS.keys.toList()
                 choose("Each day", SHOWS.values.toList(), keys.indexOf(Engine.load(this).show)) { change(redraw = true) { show = keys[it] } }
             },
+            choice("Language", { LANGUAGES[Engine.load(this).language].orEmpty() }) {
+                val keys = LANGUAGES.keys.toList()
+                choose("Language of the texts", LANGUAGES.values.toList(), keys.indexOf(Engine.load(this).language)) { change(redraw = true) { language = keys[it] } }
+            },
             switch("Short texts only", "Easier to read at a glance", { !Engine.load(this).long }) { change(redraw = true) { long = !long } },
             choice("Show it on", { when (Engine.load(this).where) { "both" -> "Lock and home screen"; "home_only" -> "Home screen only"; else -> "Lock screen" } }) { chooseWhere() },
             choice("Hijri date", {
@@ -429,6 +444,8 @@ class MainActivity : Ui() {
                     else -> "${if (o > 0) "+" else "−"}${kotlin.math.abs(o)} day" + if (o == -1) " (Bangladesh)" else ""
                 }
             }) { chooseHijri() },
+            switch("Arabic for hadith", "When a hadith is alone", { Engine.load(this).hadithArabic }) { change(redraw = true) { hadithArabic = !hadithArabic } },
+            switch("Light follows the day", "Cool at dawn, warm at sunset, dark at night", { Engine.load(this).light }) { change(redraw = true) { light = !light } },
         ))
         page.gap(22)
         page.addView(section("About"))
@@ -554,6 +571,7 @@ class MainActivity : Ui() {
         val TOP = 0xFF13203A.toInt()
         val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
         val SHOWS = linkedMapOf("turns" to "Ayah one day, hadith the next", "ayah" to "One ayah", "hadith" to "One hadith", "both" to "An ayah and a hadith")
+        val LANGUAGES = linkedMapOf("en" to "English", "bn" to "বাংলা")
         const val SAVE = 1
         const val PHOTOS = 2
         val MAIN = Handler(Looper.getMainLooper())

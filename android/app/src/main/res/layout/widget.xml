@@ -56,6 +56,34 @@
             android:textSize="14dp" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/prayer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:maxLines="1"
+        android:shadowColor="#80000000"
+        android:shadowDy="1"
+        android:shadowRadius="4"
+        android:textColor="#F4F0E6"
+        android:includeFontPadding="false"
+        android:textSize="17dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/ramadan"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:maxLines="1"
+        android:shadowColor="#80000000"
+        android:shadowDy="1"
+        android:shadowRadius="4"
+        android:textColor="#F4F0E6"
+        android:includeFontPadding="false"
+        android:textSize="14dp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/weather"
         android:layout_width="wrap_content"

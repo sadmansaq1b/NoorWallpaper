@@ -9,7 +9,7 @@ from PyInstaller.utils.hooks import copy_metadata
 ROOT = Path(SPECPATH).parent
 version = re.search(r'^VERSION = "(.+?)"', (ROOT / "engine.py").read_text(encoding="utf-8"), re.M)[1]
 
-datas = [(str(ROOT / f), ".") for f in ("content.json", "library.json", "LICENSE", "NOTICE.md")]
+datas = [(str(ROOT / f), ".") for f in ("content.json", "library.json", "bangla.json", "words_bn.json", "LICENSE", "NOTICE.md")]
 datas += [(str(ROOT / "fonts"), "fonts"), (str(ROOT / "packaging" / "noor.png"), "packaging"),
           (str(ROOT / "backgrounds" / "README.md"), "backgrounds")]
 # Only the public-domain photos listed in sources/photos.json. Anything else in backgrounds/
@@ -42,7 +42,7 @@ if sys.platform == "win32":
 
 icon = str(ROOT / "packaging" / ("noor.ico" if sys.platform == "win32" else "noor.png"))
 a = Analysis([str(ROOT / "packaging" / "app.py")], pathex=[str(ROOT)], datas=datas,
-             hiddenimports=["wallpaper_core", "widget", "weather", "icons",
+             hiddenimports=["wallpaper_core", "widget", "prayer", "weather", "icons",
                             "PIL._tkinter_finder"], excludes=["numpy", "unittest", "pydoc", "test"])
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="NoorWallpaper", console=False, upx=False,
           icon=icon, version=info)

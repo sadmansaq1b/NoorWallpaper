@@ -9,7 +9,7 @@ most valuable contributions of all.
 2. **Hadith references use [sunnah.com](https://sunnah.com) numbering.** If you think a
    reference or wording is wrong, open a *Hadith / ayah correction* issue with a link, or
    send a PR that explains the change. Don't silently "fix" a number.
-3. **Never edit `library.json`.** Its texts are published by QuranEnc.com and HadeethEnc.com, which
+3. **Never edit `library.json` or `bangla.json`.** Their texts are published by QuranEnc.com and HadeethEnc.com, which
    allow sharing only if nothing is changed. If a text has a mistake, report it to them.
 4. **No music or audio.** No sound effects either.
 5. **Stay light.** Plain Python, Pillow, HarfBuzz and FreeType. No tray-icon libraries or GUI
@@ -47,7 +47,8 @@ reference exactly as sunnah.com shows it.
 - `skip_quran.txt`: passages left out because they don't stand well alone
 
 Read each text in context before adding it. Then run `python tools/build_library.py` (it needs
-internet) and commit the list and `library.json` together. Fixing a wrong mood is a one-line change
+internet) and commit the list, `library.json` and `bangla.json` together. Our own Bangla words, such as months and moods, are
+in `words_bn.json`: corrections are welcome. Fixing a wrong mood is a one-line change
 in these lists, and very welcome.
 
 ## Adding a mood photo

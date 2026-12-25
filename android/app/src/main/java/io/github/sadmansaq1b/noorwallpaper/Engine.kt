@@ -10,6 +10,7 @@ import android.view.Display
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 
 /** Keeps the state, picks the day's texts and photo, and sets the wallpaper. As engine.py on computers. */
@@ -38,6 +39,14 @@ object Engine {
             get() = showing ?: "turns"
             set(v) { showing = v }
         var long by flag("long_texts")
+        /** "en" or "bn" */
+        private var words by text("language")
+        var language: String
+            get() = if (words == "bn") "bn" else "en"
+            set(v) { words = v }
+        var hadithArabic by flag("hadith_arabic", true)
+        /** The photo cooler at dawn, warmer at sunset and darker at night. */
+        var light by flag("light_follows_day")
         /** Which photos to use: "both", "mine" or "noor". */
         private var source by text("photos")
         var photos: String
@@ -52,7 +61,7 @@ object Engine {
 
         private fun text(key: String) = Prop({ if (o.isNull(key)) null else o.getString(key) }, { v: String? -> o.put(key, v ?: JSONObject.NULL) })
         private fun number(key: String, default: Int = 0) = Prop({ o.optInt(key, default) }, { v: Int -> o.put(key, v) })
-        private fun flag(key: String) = Prop({ o.optBoolean(key) }, { v: Boolean -> o.put(key, v) })
+        private fun flag(key: String, default: Boolean = false) = Prop({ o.optBoolean(key, default) }, { v: Boolean -> o.put(key, v) })
     }
 
     class Prop<T>(private val read: () -> T, private val write: (T) -> Unit) {
@@ -127,7 +136,8 @@ object Engine {
         val st = load(ctx, today)
         val photo = choosePhoto(ctx, st)
         val size = screen(ctx)
-        val key = "$today|${st.mood ?: "-"}|${st.shuffle}|$photo|${size.x}x${size.y}|${st.hijriOffset}|${st.show}|${if (st.long) "long" else "short"}|${st.where}"
+        val light = if (st.light) Prayer.light(Instant.now(), Look(ctx).city).first else "day"
+        val key = "$today|${st.mood ?: "-"}|${st.shuffle}|$photo|${size.x}x${size.y}|${st.hijriOffset}|${st.language}|${st.hadithArabic}|$light|${st.show}|${if (st.long) "long" else "short"}|${st.where}"
         if (!force && st.lastRendered == key) {
             save(ctx, st)
             return false
@@ -135,17 +145,17 @@ object Engine {
         val start = System.currentTimeMillis()
         // with turns, a shuffle also swaps between ayah and hadith
         val what = if (st.show == "turns") (if ((today.toEpochDay() + st.shuffle) % 2 == 0L) "ayah" else "hadith") else st.show
-        val picks = "$today|${st.mood ?: "-"}|${st.shuffle}|$what|${st.long}"
+        val picks = "$today|${st.mood ?: "-"}|${st.shuffle}|$what|${st.long}" + if (st.language == "bn") "|bn" else ""
         val history = st.list("history").let { a -> List(a.length()) { a.getJSONArray(it) } }
         val before = history.takeWhile { it.getString(0) != picks }  // so the same key gives the same texts
         val seen = before.flatMap { (1 until it.length()).map { i -> it.getString(i) } }
 
         val hijri = toHijri(today, st.hijriOffset)
-        val content = Content.get(ctx).let { if (st.long) it else it.short }
-        val sel = content.select(today, hijri, st.mood, st.shuffle, seen).only(what)
+        val content = Content.get(ctx, st.language).let { if (st.long) it else it.short }
+        val sel = content.select(today, hijri, st.mood, st.shuffle, seen).only(what, st.hadithArabic)
         val shown = sel.shown.map { it.id }
         val painter = Painter(ctx, size.x, size.y)
-        val bitmap = painter.paint(today, hijri, sel, photo)
+        val bitmap = painter.paint(today, hijri, sel, photo, light = light)
 
         val home = WallpaperManager.FLAG_SYSTEM
         val lock = WallpaperManager.FLAG_LOCK
@@ -154,7 +164,7 @@ object Engine {
         // The home screen first: on some phones setting it changes the lock screen too.
         when (st.where) {
             "both", "home_only" -> set(bitmap, home)
-            "lock" -> painter.paint(today, hijri, sel, photo, text = false).let { set(it, home); it.recycle() }
+            "lock" -> painter.paint(today, hijri, sel, photo, text = false, light = light).let { set(it, home); it.recycle() }
         }
         if (st.where != "home_only") set(bitmap, lock)
         val tmp = File(ctx.filesDir, "wallpaper.tmp")
@@ -176,10 +186,12 @@ object Engine {
     }
 
     /** What is on the wallpaper now: nothing before the first one. */
-    fun current(ctx: Context): List<Entry> = strings(load(ctx).list("current")).mapNotNull { Content.get(ctx)[it] }
+    fun current(ctx: Context): List<Entry> = load(ctx).let { st ->
+        strings(st.list("current")).mapNotNull { Content.get(ctx, st.language)[it] ?: Content.get(ctx)[it] }
+    }
 
     fun shareText(texts: List<Entry>) = texts.joinToString("\n") {
-        if (it.meaning.isEmpty()) "${it.text}\n(${it.ref})\n"
+        if (it.meaning.isEmpty()) (if (it.arabic.isEmpty()) "" else "${it.arabic}\n\n") + "${it.text}\n(${it.ref}${if (it.grade.isEmpty()) "" else ", ${it.grade}"})\n"
         else "${it.text}\n\n“${it.meaning}”\n(${it.ref}${if (it.by.isEmpty()) "" else ", ${it.by}"})\n"
     }
 
@@ -192,14 +204,14 @@ object Engine {
     )
 
     private fun ayahUrl(ayah: Entry): String {
-        val (s, a) = Regex("(\\d+):(\\d+)").find(ayah.ref)!!.destructured
-        val key = if (ayah.by == "Saheeh International") "english_saheeh" else "english_rwwad"
-        return "https://quranenc.com/en/browse/$key/$s/$a"
+        val (s, a) = Regex("(\\d+):(\\d+)").find(ayah.page)!!.destructured
+        val key = if (ayah.bangla) "bengali_rwwad" else if (ayah.by == "Saheeh International") "english_saheeh" else "english_rwwad"
+        return "https://quranenc.com/${if (ayah.bangla) "bn" else "en"}/browse/$key/$s/$a"
     }
 
     private fun hadithUrl(hadith: Entry): String? {
-        if (hadith.id.startsWith("he")) return "https://hadeethenc.com/en/browse/hadith/${hadith.id.drop(2)}"
-        val m = Regex("^(.+?) (\\d+)").find(hadith.ref) ?: return null
+        if (hadith.id.startsWith("he")) return "https://hadeethenc.com/${if (hadith.bangla) "bn" else "en"}/browse/hadith/${hadith.id.drop(2)}"
+        val m = Regex("^(.+?) (\\d+)").find(hadith.page) ?: return null
         return sunnah[m.groupValues[1]]?.let { "https://sunnah.com/$it:${m.groupValues[2]}" }
     }
 }

@@ -22,6 +22,7 @@ class SelfTest : Instrumentation() {
     override fun onStart() {
         step("same picks as the computer version") { samePicks() }
         step("every text fits and has its letters") { everythingFits() }
+        step("same prayer times as the computer version") { prayers() }
         step("your own photos") { ownPhotos() }
         step("weather") { weather() }
         step("the widget fits") { widget() }
@@ -41,22 +42,43 @@ class SelfTest : Instrumentation() {
     }
 
     private fun samePicks(): String {
-        val content = Content.get(targetContext)
         val cases = JSONArray(context.assets.open("golden.json").bufferedReader().use { it.readText() })
         for (i in 0 until cases.length()) {
             val c = cases.getJSONObject(i)
             val day = LocalDate.parse(c.getString("day"))
             val h = toHijri(day, c.getInt("offset"))
             val seen = c.getJSONArray("seen").let { a -> List(a.length()) { a.getString(it) } }
-            val s = content.select(day, h, c.optString("mood").ifEmpty { null }, c.getInt("shuffle"), seen)
+            val s = Content.get(targetContext, c.getString("language")).select(day, h, c.optString("mood").ifEmpty { null }, c.getInt("shuffle"), seen)
             val got = listOf("${h.year}-${h.month}-${h.day}", s.ayah.id, s.ayahReason, s.hadith.id, s.hadithReason, s.label ?: "").joinToString("|")
             check(got == c.getString("want")) { "$day ${c.optString("mood")}: got $got, want ${c.getString("want")}" }
         }
         return "${cases.length()} cases"
     }
 
-    private fun everythingFits(): String {
-        val content = Content.get(targetContext)
+    private fun prayers(): String {
+        val cases = JSONArray(context.assets.open("prayers.json").bufferedReader().use { it.readText() })
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val day = LocalDate.parse(c.getString("day"))
+            val city = Weather.City("", "", c.getDouble("lat"), c.getDouble("lon"))
+            val now = java.time.Instant.parse(c.getString("now"))
+            val method = c.getString("method")
+            val hanafi = c.getBoolean("hanafi")
+            val got = listOf(Prayer.times(day, city.lat, city.lon, method, hanafi)?.values?.joinToString(",") ?: "none",
+                Prayer.next(now, city.lat, city.lon, method, hanafi)?.let { "${it.first} ${it.second}" } ?: "none",
+                Prayer.light(now, city, java.time.ZoneOffset.UTC).let { "${it.first} ${it.second}" },
+                Prayer.light(now, null, java.time.ZoneOffset.UTC).let { "${it.first} ${it.second}" },
+                Prayer.ramadan(day, -1)).joinToString("|")
+            check(got == c.getString("want")) { "$c: got $got" }
+        }
+        return "${cases.length()} cases"
+    }
+
+    private fun everythingFits(): String = listOf("en", "bn").joinToString("; ") { "$it: ${everythingFits(it)}" }
+
+    private fun everythingFits(language: String): String {
+        val content = Content.get(targetContext, language)
+        val words = if (language == "bn") content.select(LocalDate.of(2026, 5, 1), toHijri(LocalDate.of(2026, 5, 1), -1), null, 0, emptyList()).words!! else null
         val day = LocalDate.of(2026, 5, 1)
         val hijri = toHijri(day, -1)
         val longAyat = content.ayat.sortedByDescending { it.text.length + it.meaning.length }
@@ -66,14 +88,14 @@ class SelfTest : Instrumentation() {
         for ((w, h) in listOf(1080 to 2400, 1080 to 1920, 720 to 1280, 1080 to 2520, 1600 to 2560)) {
             val p = Painter(targetContext, w, h)
             fun test(a: Entry, b: Entry) {
-                val fill = p.fill(day, hijri, Selection(a, b, "overwhelmed", "x", "overwhelmed", "for when you feel overwhelmed"))
+                val fill = p.fill(day, hijri, Selection(a, b, "overwhelmed", "x", "overwhelmed", "for when you feel overwhelmed", words = words))
                 check(fill <= 1) { "${a.id} with ${b.id} at ${w}x$h fills $fill" }
                 worst = maxOf(worst, fill)
             }
             content.ayat.forEach { test(it, longHadith[0]) }
             content.hadith.forEach { test(longAyat[0], it) }
-            for (a in longAyat.take(20)) for (b in longHadith.take(20)) for (what in listOf("ayah", "hadith")) {
-                val fill = p.fill(day, hijri, Selection(a, b, null, "x", "x", "Jumu'ah · read Surah al-Kahf", what))
+            for ((a, b) in longAyat.take(80).zip(content.hadith.sortedByDescending { it.text.length + it.arabic.length }.take(80))) for (what in listOf("ayah", "hadith")) {
+                val fill = p.fill(day, hijri, Selection(a, b, null, "x", "x", "Jumu'ah · read Surah al-Kahf", what, words))
                 check(fill <= 1) { "$what alone, ${a.id} or ${b.id}, at ${w}x$h fills $fill" }
             }
         }
@@ -89,7 +111,8 @@ class SelfTest : Instrumentation() {
             check(lost.isEmpty()) { "$font lacks ${lost.map { "U+%04X".format(it.code) }}" }
         }
         letters("AmiriQuran.ttf", content.ayat.map { it.text.replace('\u065E', '\u08F1') })
-        letters("CormorantGaramond-Medium.ttf", content.ayat.map { it.meaning } + content.hadith.map { it.text })
+        letters("Amiri-Regular.ttf", content.hadith.map { it.arabic })
+        letters(if (language == "bn") "TiroBangla-Regular.ttf" else "CormorantGaramond-Medium.ttf", content.ayat.map { it.meaning } + content.hadith.map { it.text })
         return "${content.ayat.size + content.hadith.size} texts, fullest ${(worst * 100).toInt()}%"
     }
 
@@ -160,9 +183,10 @@ class SelfTest : Instrumentation() {
         try {
             look.city = Weather.City("Thiruvananthapuram", "", 1.0, 2.0)
             look.now = Weather.Now(-23.0, 99, true, System.currentTimeMillis())
-            for (size in listOf("s", "m", "l")) for (parts in 1..15) for ((w, h) in listOf(320 to 180, 250 to 110, 160 to 160, 110 to 50)) {
+            for (size in listOf("s", "m", "l")) for (parts in 1..63) for ((w, h) in listOf(320 to 180, 250 to 110, 160 to 160, 110 to 50)) {
                 look.size = size
                 look.time = parts and 1 > 0; look.date = parts and 2 > 0; look.hijri = parts and 4 > 0; look.weather = parts and 8 > 0
+                look.prayer = parts and 16 > 0; look.ramadan = parts and 32 > 0
                 var wrong = ""
                 runOnMainSync {
                     val v = Widget.views(ctx, w, h).apply(ctx, android.widget.FrameLayout(ctx)) as android.view.ViewGroup
@@ -193,8 +217,8 @@ class SelfTest : Instrumentation() {
         val p = Painter(targetContext, 1080, 2400)
         var n = 0
         val short = content.short
-        fun draw(name: String, s: Selection, photo: String, text: Boolean = true) {
-            val b = p.paint(day, hijri, s, photo, text)
+        fun draw(name: String, s: Selection, photo: String, text: Boolean = true, light: String = "day") {
+            val b = p.paint(day, hijri, s, photo, text, light)
             File(out, "$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             b.recycle()
             n++
@@ -205,6 +229,10 @@ class SelfTest : Instrumentation() {
             draw(mood, short.select(day, hijri, mood, 0, emptyList()).only(if (n % 2 == 0) "ayah" else "hadith"), "$mood/${files[files.size / 2]}")
         }
         val general = photos("")
+        val bangla = Content.get(targetContext, "bn")
+        draw("bangla-ayah", bangla.short.select(day, hijri, null, 0, emptyList()).only("ayah"), general[2])
+        draw("bangla-hadith-night", bangla.short.select(day, hijri, "sad", 0, emptyList()).only("hadith"), general[3], light = "night")
+        draw("bangla-both-dusk", bangla.select(day, hijri, "hopeful", 0, emptyList()), general[4], light = "dusk")
         draw("home", content.select(day, hijri, null, 0, emptyList()), general[0], text = false)
         draw("longest-alone", Selection(short.ayat.maxBy { it.length }, short.hadith[0], null, "x", "x", "Jumu'ah · read Surah al-Kahf", "ayah"), general[1])
         draw("none", content.select(day, hijri, null, 0, emptyList()), general[0])

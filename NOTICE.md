@@ -46,12 +46,16 @@ they are not changed and the source is credited:
   Rowwad Translation Center (version 1.0.22), and Saheeh International, Noor International Center
   (version 1.1.2) for passages where the Rowwad text has footnote numbers inside it. Each entry
   names its translation in `by`.
-- **Hadith:** [HadeethEnc.com](https://hadeethenc.com), English, retrieved on 22 December 2026. The text
+- **Hadith:** [HadeethEnc.com](https://hadeethenc.com), English and Arabic, retrieved on 25 December 2026. The text
   is the published title of each hadith. The number after "HadeethEnc" opens its page:
   `https://hadeethenc.com/en/browse/hadith/NUMBER`, with the full narration, grade and explanation.
-- **Arabic text:** the same `quran.json` as above.
+- **Bangla** (`bangla.json`): the Bengali translation by Rowwad Translation Center on QuranEnc.com (version 1.1.4),
+  and the Bangla titles and grades of HadeethEnc.com, retrieved on 25 December 2026. Texts that would have needed
+  any editing to stand alone were left out. The names of surahs in `words_bn.json` are from QuranEnc.com too; its
+  other words are this project's own.
+- **Arabic text of the Qur'an:** the same `quran.json` as above.
 
-If you reuse `library.json`: don't change, add to or cut the texts, credit the publisher and the
+If you reuse `library.json` or `bangla.json`: don't change, add to or cut the texts, credit the publisher and the
 source, keep the version numbers, and update to the latest version. Report mistakes in a
 translation to those sites. Which passages were picked, and which moods they are tagged with, is
 this project's own choice and not theirs.
@@ -61,6 +65,8 @@ In `fonts/`, each with its licence file alongside:
 - Amiri and Amiri Quran: Khaled Hosny (`OFL-Amiri.txt`)
 - Cormorant Garamond: Christian Thalmann (`OFL-cormorant-garamond.txt`)
 - Inter: Rasmus Andersson (`OFL-inter.txt`)
+- Tiro Bangla: Tiro Typeworks (`OFL-tiro-bangla.txt`)
+- Hind Siliguri: Indian Type Foundry (`OFL-hind-siliguri.txt`)
 
 ## Photos
 No photos are included in the repo. The installers include the public-domain (CC0) photos

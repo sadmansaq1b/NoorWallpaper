@@ -42,6 +42,13 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     )
     private val plain = Finish(0f, 1f, 1f, 0, 0f, 50)
 
+    /** As LIGHT in wallpaper_core.py. By day a photo stays as it is. */
+    private val lights = mapOf(
+        "dawn" to Finish(0f, .97f, .95f, Color.rgb(186, 202, 238), .10f, 10),
+        "dusk" to Finish(0f, 1f, 1.08f, Color.rgb(255, 196, 142), .12f, 8),
+        "night" to Finish(0f, .95f, .85f, Color.rgb(146, 168, 222), .14f, 60),
+    )
+
     private val gold = Color.rgb(222, 190, 130)
     private val white = Color.rgb(244, 240, 230)
     private val soft = Color.rgb(214, 208, 196)
@@ -53,10 +60,10 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     private val column = min(w * .84f, h * .62f)  // the second one is for tablets and open foldables
 
     /** Without text it is the same photo, unshaded, for behind the icons of the home screen. */
-    fun paint(day: LocalDate, hijri: Hijri, sel: Selection, photo: String, text: Boolean = true): Bitmap {
+    fun paint(day: LocalDate, hijri: Hijri, sel: Selection, photo: String, text: Boolean = true, light: String = "day"): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        drawPhoto(c, photo, finishes[sel.mood] ?: plain)
+        drawPhoto(c, photo, finishes[sel.mood] ?: plain, lights[light])
         if (text) {
             val l = fit(day, hijri, sel)
             val y = top + (bottom - top - l.total) / 2
@@ -67,7 +74,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     }
 
     // ── photo ──
-    private fun drawPhoto(c: Canvas, photo: String, f: Finish) {
+    private fun drawPhoto(c: Canvas, photo: String, f: Finish, light: Finish?) {
         val src = Photos.open(ctx, photo).use { BitmapFactory.decodeStream(it) }
         val s = max(w / src.width.toFloat(), h / src.height.toFloat())
         val box = RectF((w - src.width * s) / 2, (h - src.height * s) / 2, (w + src.width * s) / 2, (h + src.height * s) / 2)
@@ -81,7 +88,8 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         val px = IntArray(sw * sh)
         small.getPixels(px, 0, sw, 0, 0, sw, sh)
 
-        val look = look(f, px.sumOf { luma(it).toDouble() }.toFloat() / px.size)
+        val mean = px.sumOf { luma(it).toDouble() }.toFloat() / px.size
+        val look = look(f, mean).apply { if (light != null) postConcat(look(light, mean * (1 - f.shade / 255f))) }
         val paint = Paint(SMOOTH).apply { colorFilter = ColorMatrixColorFilter(look) }
         c.drawBitmap(src, null, box, paint)
         src.recycle()
@@ -178,30 +186,45 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         val u = min(w / 1080f, h / 2000f) * scale
         val gap = 30 * u
         val alone = sel.what != "both"  // one text gets bigger letters
-        val label = Style("Inter-SemiBold.ttf", 28 * u, gold, 1.8f, .15f)
-        val date = Style("Inter-Regular.ttf", 26 * u, muted, 1.6f, .10f)
+        val bn = sel.words
+        // Bangla letters are larger than Latin ones at the same size, need more room between lines, and are never spaced out
+        private fun small(bold: Boolean, size: Float, colour: Int, line: Float, tracking: Float) =
+            if (bn == null) Style(if (bold) "Inter-SemiBold.ttf" else "Inter-Regular.ttf", size, colour, line, tracking)
+            else Style(if (bold) "HindSiliguri-SemiBold.ttf" else "HindSiliguri-Regular.ttf", size * 1.2f, colour, line)
+        private fun read(name: String, size: Float, colour: Int, line: Float) =
+            if (bn == null) Style(name, size, colour, line) else Style("TiroBangla-Regular.ttf", size * .8f, colour, line + .36f)
+        private val arabicText = if (sel.what == "hadith" && sel.hadithArabic) sel.hadith.arabic else ""
+        val label = small(true, 28 * u, gold, 1.8f, .15f)
+        val date = small(false, 26 * u, muted, 1.6f, .10f)
         val arabic = Style("AmiriQuran.ttf", (if (alone) 88 else 64) * u, white, 2.05f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
-        val meaning = Style("CormorantGaramond-MediumItalic.ttf", (if (alone) 58 else 46) * u, soft, 1.24f)
-        val hadith = Style("CormorantGaramond-Medium.ttf", (if (alone) 66 else 42) * u, white, 1.28f)
-        val ref = Style("Inter-Regular.ttf", 25 * u, muted, 1.5f, .06f)
+        val meaning = read("CormorantGaramond-MediumItalic.ttf", (if (alone) 58 else 46) * u, soft, 1.24f)
+        val hadith = read("CormorantGaramond-Medium.ttf", (if (arabicText.isNotEmpty()) 54 else if (alone) 66 else 42) * u, if (arabicText.isEmpty()) white else soft, 1.28f)
+        val ref = small(false, 25 * u, muted, 1.5f, .06f)
+        val grade = small(false, 25 * u, gold, 1.5f, .06f)
+        val hadithArabic = Style("Amiri-Regular.ttf", 66 * u, white, 1.7f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
         val sign = Style("Amiri-Regular.ttf", (if (alone) 66 else 42) * u, gold, 1f)
 
-        val head = "${DAY.format(day)}  ·  ${hijri.day} ${HIJRI_MONTHS[hijri.month - 1]} ${hijri.year}".uppercase(Locale.ENGLISH)
+        val head = if (bn != null) "${bn.list("days", day.dayOfWeek.value - 1)}  ·  ${Bangla.digits(hijri.day)} ${bn.list("hijri", hijri.month - 1)} ${Bangla.digits(hijri.year)}"
+            else "${DAY.format(day)}  ·  ${hijri.day} ${HIJRI_MONTHS[hijri.month - 1]} ${hijri.year}".uppercase(Locale.ENGLISH)
         // the occasion or mood goes on its own line: a phone is too narrow for both
         // and one text alone stays clean: only an occasion is named, as the mood is known
-        val occasion = sel.label?.takeIf { !it.startsWith("for when") }
-        val under = (if (alone) listOfNotNull(occasion) else listOfNotNull(DATE.format(day), sel.label)).map { it.uppercase(Locale.ENGLISH) }
+        val occasion = sel.label?.takeIf { if (bn == null) !it.startsWith("for when") else sel.mood == null || it != bn.name("labels", sel.mood) }
+        private val date2 = if (bn == null) DATE.format(day) else "${Bangla.digits(day.dayOfMonth)} ${bn.list("months", day.monthValue - 1)} ${Bangla.digits(day.year)}"
+        val under = (if (alone) listOfNotNull(occasion) else listOfNotNull(date2, sel.label)).map { it.uppercase(Locale.ENGLISH) }
         // U+065E in the source is an open dammatan, which Amiri Quran has at U+08F1. Display only.
         val ayah = wrap(sel.ayah.text.replace('\u065E', '\u08F1'), arabic)
         val english = wrap("“" + marks(sel.ayah.meaning) + "”", meaning)
         val words = wrap(marks(sel.hadith.text).let { if (alone && it.first() !in "'\"“‘") "“$it”" else it }, hadith)
         val ayahRef = wrap(marks(sel.ayah.ref).uppercase(Locale.ENGLISH), ref)
         val hadithRef = wrap(marks(sel.hadith.ref).uppercase(Locale.ENGLISH), ref)
-        val hadithHead = "HADITH" + if (sel.mood != null && sel.hadithReason == sel.mood) "  ·  ${sel.mood.uppercase(Locale.ENGLISH)}" else ""
+        val gradeLines = if (sel.hadith.grade.isEmpty()) emptyList() else wrap(sel.hadith.grade.uppercase(Locale.ENGLISH), grade)
+        val arabicLines = if (arabicText.isEmpty()) emptyList() else wrap(arabicText, hadithArabic)
+        val hadithHead = if (bn != null) bn.hadith + (if (sel.mood != null && sel.hadithReason == sel.mood) "  ·  ${bn.name("labels", sel.mood)}" else "")
+            else "HADITH" + if (sel.mood != null && sel.hadithReason == sel.mood) "  ·  ${sel.mood.uppercase(Locale.ENGLISH)}" else ""
 
         val top = label.height + under.size * date.height
         val ayahPart = ayah.size * arabic.height + gap * 1.1f + english.size * meaning.height + gap * .6f + ayahRef.size * ref.height
-        val hadithPart = words.size * hadith.height + gap * .6f + hadithRef.size * ref.height
+        val hadithPart = (if (arabicLines.isEmpty()) 0f else arabicLines.size * hadithArabic.height + gap) + gradeLines.size * grade.height + words.size * hadith.height + gap * .6f + hadithRef.size * ref.height
         val total = top + when (sel.what) {
             "ayah" -> gap * 1.4f + ayahPart
             "hadith" -> gap * 2.2f + hadithPart
@@ -269,9 +292,14 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         }
         if (l.what != "ayah") {
             if (l.what == "hadith") y += l.gap * 2.2f
+            if (l.arabicLines.isNotEmpty()) {
+                lines(l.arabicLines, l.hadithArabic)
+                y += l.gap
+            }
             lines(l.words, l.hadith)
             y += l.gap * .6f
             lines(l.hadithRef, l.ref)
+            lines(l.gradeLines, l.grade)
         }
     }
 
@@ -299,13 +327,13 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         private const val COLUMN_MAX = 62f  // the shade covers most of a phone, so it is lighter than on a computer
         private const val COLUMN_MIN_SHADE = 100f
         private const val SALAH = "ﷺ"
-        private val SCALES = floatArrayOf(1f, .92f, .85f, .78f, .72f, .66f, .6f)
+        private val SCALES = floatArrayOf(1f, .92f, .85f, .78f, .72f, .66f, .6f, .54f)
         private val SMOOTH = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
         private val DAY = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
         private val DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
         private val fonts = java.util.concurrent.ConcurrentHashMap<String, Typeface>()
 
         /** The Latin fonts have ā ī ū ḥ only as a letter and a separate mark. */
-        private fun marks(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD)
+        private fun marks(s: String): String = if (s.any { it in '\u0980'..'\u09FF' }) s else Normalizer.normalize(s, Normalizer.Form.NFD)
     }
 }

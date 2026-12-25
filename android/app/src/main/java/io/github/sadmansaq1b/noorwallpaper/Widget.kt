@@ -10,10 +10,13 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
@@ -27,6 +30,11 @@ class Look(ctx: Context) {
     var hijri get() = p.getBoolean("hijri", true); set(v) = put("hijri", v)
     var weather get() = p.getBoolean("weather", false); set(v) = put("weather", v)
     var fahrenheit get() = p.getBoolean("fahrenheit", false); set(v) = put("fahrenheit", v)
+    var prayer get() = p.getBoolean("prayer", false); set(v) = put("prayer", v)
+    var ramadan get() = p.getBoolean("ramadan", false); set(v) = put("ramadan", v)
+    /** When Asr begins, and how Fajr and Isha are worked out: see Prayer.METHODS. */
+    var hanafi get() = p.getBoolean("hanafi", true); set(v) = put("hanafi", v)
+    var method: String get() = p.getString("method", null) ?: "karachi"; set(v) = put("method", v)
     /** clear, glass or solid */
     var back: String get() = p.getString("back", null) ?: "glass"; set(v) = put("back", v)
     /** cream, gold or white */
@@ -42,6 +50,8 @@ class Look(ctx: Context) {
         set(v) = p.edit().apply { if (v == null) remove("now") else putString("now", "${v.celsius} ${v.code} ${if (v.day) 1 else 0} ${v.at}") }.apply()
 
     val showsWeather get() = weather && city != null
+    val showsPrayer get() = prayer && city != null
+    fun nextPrayer(now: Instant = Instant.now()) = city?.takeIf { prayer }?.let { Prayer.next(now, it.lat, it.lon, method, hanafi) }
     override fun toString() = p.all.toSortedMap().toString()
 }
 
@@ -79,6 +89,10 @@ object Widget {
         val temp = now?.let { "${(if (look.fahrenheit) it.celsius * 9 / 5 + 32 else it.celsius).roundToInt()}°" }.orEmpty()
         val skyText = if (sky != null) "${sky.first}  ·  ${look.city?.name}" else if (look.now == null) "Getting the weather…" else "No recent weather"
 
+        val next = look.nextPrayer()?.let { (name, at) ->
+            "$name  ${DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(ctx)) "H:mm" else "h:mm a").format(at.atZone(ZoneId.systemDefault()))}"
+        }
+        val ramadan = if (look.ramadan) Prayer.ramadan(today, Engine.load(ctx).hijriOffset) else null
         val pen = Paint()
         fun wide(s: String, size: Float) = pen.apply { textSize = size }.measureText(s)
         // width and height of each line, the most important first
@@ -86,7 +100,9 @@ object Widget {
         if (look.time) lines[R.id.time] = wide("00:00", TIME) to TIME * 1.18f
         if (look.date || look.hijri) lines[R.id.dates] = (if (look.date) wide(DATE.format(today), SMALL) else 0f) +
             (if (look.hijri) wide(hijriText, SMALL) else 0f) to SMALL * 1.4f + 2
+        if (next != null) lines[R.id.prayer] = wide(next, TEMP) + 2 to TEMP * 1.4f + 2
         if (look.showsWeather) lines[R.id.weather] = 36 + wide(temp, TEMP) + wide(skyText, SMALL) to 28f
+        if (ramadan != null) lines[R.id.ramadan] = wide(ramadan, SMALL) + 2 to SMALL * 1.4f + 2
         fun room() = minOf((w - 30) / lines.values.maxOf { it.first }, (h - 20) / lines.values.map { it.second }.sum())
         while (lines.size > 1 && room() < .62f) lines.remove(lines.keys.last())
         val k = minOf(when (look.size) { "s" -> .8f; "l" -> 1.3f; else -> 1f }, room()).coerceAtLeast(.3f)
@@ -101,7 +117,7 @@ object Widget {
             }
             setInt(android.R.id.background, "setBackgroundResource",
                 when (look.back) { "clear" -> R.drawable.widget_clear; "solid" -> R.drawable.widget_solid; else -> R.drawable.widget_glass })
-            for (id in listOf(R.id.time, R.id.dates, R.id.weather)) show(id, id in lines)
+            for (id in listOf(R.id.time, R.id.dates, R.id.prayer, R.id.ramadan, R.id.weather)) show(id, id in lines)
             show(R.id.date, look.date)
             show(R.id.hijri, look.hijri)
             show(R.id.icon, sky != null)
@@ -109,7 +125,11 @@ object Widget {
             style(R.id.time, TIME, strong)
             style(R.id.date, SMALL, quiet)
             style(R.id.hijri, SMALL, quiet)
+            style(R.id.prayer, TEMP, strong)
+            style(R.id.ramadan, SMALL, quiet)
             style(R.id.temp, TEMP, strong)
+            setTextViewText(R.id.prayer, next.orEmpty())
+            setTextViewText(R.id.ramadan, ramadan.orEmpty())
             style(R.id.sky, SMALL, quiet)
             setTextViewText(R.id.hijri, hijriText)
             setTextViewText(R.id.temp, temp)

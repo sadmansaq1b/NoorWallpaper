@@ -31,7 +31,7 @@ from pathlib import Path
 
 import desktop
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 ROOT = Path(__file__).resolve().parent  # program files: read-only in the installed app
 FROZEN = bool(getattr(sys, "frozen", False))  # True in the installed app
 DATA_DIR = Path(os.environ.get("NOOR_DATA") or desktop.data_dir())
@@ -49,11 +49,14 @@ HISTORY = 1500  # ids of ayat and ahadith already shown, so 1000+ entries come r
 
 SHOWS = ("turns", "ayah", "hadith", "both")  # turns: an ayah one day, a hadith the next
 SOURCES = ("both", "mine", "noor")
+LANGUAGES = ("en", "bn")
 MOST_PHOTOS = 200
 
 DEFAULT_CONFIG = {
     "show": "turns",
     "long_texts": False,
+    "language": "en",
+    "hadith_arabic": True,
     "photos": "both",
     "hijri_offset": -1,
     "text_side": "right",
@@ -62,9 +65,11 @@ DEFAULT_CONFIG = {
     "mood_resets_daily": True,
     "photo_follows_mood": True,
     "soften_photos": True,
+    "light_follows_day": False,
 }
 DEFAULT_WIDGET = {  # the time and weather on the desktop, see widget.py
     "on": False, "time": True, "date": True, "hijri": True, "weather": False, "fahrenheit": False,
+    "prayer": False, "ramadan": False, "method": "karachi", "hanafi": True,
     "back": "glass", "colour": "cream", "size": "m", "city": None, "place": None,
 }
 if not desktop.HAS_INSTALLER:
@@ -113,6 +118,8 @@ def load_config() -> dict:
         cfg["show"] = "turns"
     if cfg["photos"] not in SOURCES:
         cfg["photos"] = "both"
+    if cfg["language"] not in LANGUAGES:
+        cfg["language"] = "en"
     cfg["widget"] = {**DEFAULT_WIDGET, **(cfg.get("widget") or {})}
     return cfg
 
@@ -295,7 +302,7 @@ def shows(cfg, st, today) -> str:
 
 def picks_key(cfg, today, st) -> str:
     return (f"{today.isoformat()}|{st.get('mood') or '-'}|{st.get('shuffle', 0)}"
-            f"|{shows(cfg, st, today)}|{'long' if cfg['long_texts'] else 'short'}")
+            f"|{shows(cfg, st, today)}|{'long' if cfg['long_texts'] else 'short'}" + ("|bn" if cfg["language"] == "bn" else ""))
 
 
 def seen_before(st, key) -> list[str]:
@@ -321,8 +328,8 @@ def remember(st, key, sel):
 def current_picks(st) -> list[dict]:
     """The ayah, the hadith or both that are on the wallpaper right now."""
     import wallpaper_core as core
-    content = core.load_content()
-    by_id = {x["id"]: x for k in ("ayat", "hadith") for x in content[k]}
+    by_id = {x["id"]: x for language in dict.fromkeys(("en", load_config()["language"]))
+             for items in core.load_content(language=language).values() for x in items}
     return [by_id[i] for i in st.get("current") or [] if i in by_id]
 
 
@@ -331,7 +338,9 @@ def picks_text(picks) -> str:
 
     def one(x):
         if "arabic" not in x:
-            return f"{x['text']}\n({x['ref']})\n"
+            arabic = f"{x['ar']}\n\n" if x.get("ar") else ""
+            grade = f", {x['grade']}" if x.get("grade") else ""
+            return f"{arabic}{x['text']}\n({x['ref']}{grade})\n"
         by = f", {x['by']}" if x.get("by") else ""
         return f"{x['arabic']}\n\n{quoted(x['meaning'])}\n({x['ref']}{by})\n"
     return "\n".join(one(x) for x in picks)
@@ -343,12 +352,13 @@ SUNNAH = {"Sahih al-Bukhari": "bukhari", "Sahih Muslim": "muslim", "Jami' at-Tir
 
 def source_url(x) -> str | None:
     """The page where this ayah or hadith can be read in full, with explanation."""
+    language = x.get("language", "en")
     if "arabic" in x:
-        s, a = re.search(r"(\d+):(\d+)", x["ref"]).groups()
-        key = "english_saheeh" if x.get("by") == "Saheeh International" else "english_rwwad"
-        return f"https://quranenc.com/en/browse/{key}/{s}/{a}"
+        s, a = re.search(r"(\d+):(\d+)", x.get("page", x["ref"])).groups()
+        key = "bengali_rwwad" if language == "bn" else "english_saheeh" if x.get("by") == "Saheeh International" else "english_rwwad"
+        return f"https://quranenc.com/{language}/browse/{key}/{s}/{a}"
     if x["id"].startswith("he"):
-        return f"https://hadeethenc.com/en/browse/hadith/{x['id'][2:]}"
+        return f"https://hadeethenc.com/{language}/browse/hadith/{x['id'][2:]}"
     m = re.match(r"(.+?) (\d+)", x["ref"])
     return f"https://sunnah.com/{SUNNAH[m[1]]}:{m[2]}" if m and m[1] in SUNNAH else None
 
@@ -369,9 +379,17 @@ def save_copy() -> Path:
 
 
 # ── render + set ─────────────────────────────────────────────────────
-def render_key(cfg, today, st, size) -> str:
+def light_now(cfg) -> str:
+    """The part of the day the photo takes its light from: "dawn", "dusk", "night", or "day" for as it is."""
+    if not cfg["light_follows_day"]:
+        return "day"
+    import prayer
+    return prayer.light(dt.datetime.now().astimezone(), cfg["widget"]["city"])[0]
+
+
+def render_key(cfg, today, st, size, light="day") -> str:
     return (f"{picks_key(cfg, today, st)}|{st.get('bg') or '-'}|{size[0]}x{size[1]}|{cfg['hijri_offset']}"
-            f"|{cfg['text_side']}|{'soft' if cfg['soften_photos'] else 'plain'}")
+            f"|{cfg['text_side']}|{'soft' if cfg['soften_photos'] else 'plain'}|{cfg['language']}|{'arabic' if cfg['hadith_arabic'] else '-'}|{light}")
 
 
 def set_wallpaper(path: Path):
@@ -399,7 +417,8 @@ def apply(force: bool = False) -> bool:
     st = load_state(cfg, today)
     size = desktop.screen_size()
     bg = choose_background(cfg, st, today)
-    key = render_key(cfg, today, st, size)
+    light = light_now(cfg)
+    key = render_key(cfg, today, st, size, light)
     stamp = f"_{dt.datetime.now():%H%M%S}" if desktop.NEW_NAME_EACH_TIME else ""
     out = DATA_DIR / f"wallpaper_{today.isoformat()}{stamp}.png"
     if not force and st.get("last_rendered") == key and any(DATA_DIR.glob(f"wallpaper_{today.isoformat()}*.png")):
@@ -410,7 +429,8 @@ def apply(force: bool = False) -> bool:
     pkey = picks_key(cfg, today, st)
     opts = dict(hijri_offset=int(cfg["hijri_offset"]), shuffle=int(st["shuffle"]),
                 text_side=cfg["text_side"], seen=seen_before(st, pkey),
-                soft=bool(cfg["soften_photos"]), what=shows(cfg, st, today), short=not cfg["long_texts"])
+                soft=bool(cfg["soften_photos"]), what=shows(cfg, st, today), short=not cfg["long_texts"],
+                language=cfg["language"], hadith_arabic=bool(cfg["hadith_arabic"]), light=light)
     try:
         img, sel = core.render_wallpaper(today, st["mood"], size, background=bg, **opts)
     except Exception:
@@ -575,7 +595,8 @@ def preview(date_s: str, mood: str | None):
     bg = random.Random(f"bg|{day.isoformat()}").choice(files) if files else None
     img, sel = core.render_wallpaper(day, mood, desktop.screen_size(), hijri_offset=int(cfg["hijri_offset"]),
                                      background=bg, text_side=cfg["text_side"], soft=bool(cfg["soften_photos"]),
-                                     what=shows(cfg, {}, day), short=not cfg["long_texts"])
+                                     what=shows(cfg, {}, day), short=not cfg["long_texts"],
+                                     language=cfg["language"], hadith_arabic=bool(cfg["hadith_arabic"]))
     out_dir = HOME / "previews"
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"preview_{day}_{mood or 'none'}.png"

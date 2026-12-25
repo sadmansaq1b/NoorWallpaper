@@ -2,7 +2,7 @@
 
 *Light of the heart.*
 
-Every day, a new wallpaper with one short ayah (Arabic and English) or hadith.
+Every day, a new wallpaper with one short ayah or hadith, in Arabic with English or Bangla (বাংলা).
 The picks follow the Hijri date and your mood. For Windows, macOS, Linux and Android.
 It was called Noor Wallpaper until version 1.2.0.
 
@@ -20,6 +20,8 @@ Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qa
   It remembers what it has shown, so you see new ones before repeats
 - The photo answers your mood: soft pastel light for anxious, warm sun for sad, glowing evenings for
   lonely, open roads for unmotivated. Tender moods also get a softer, warmer finish
+- In Bangla there are 839 of these texts: 633 passages and 206 ahadith, from published translations, word for word
+- Next prayer time and days to Ramadan in the widget on Windows and Android, worked out on your own device
 - Arabic is pulled from a verified Uthmani text by reference, never typed by hand
 - Idles at about 0% CPU and 25 MB of RAM. No tray icon, no sound
 
@@ -61,9 +63,9 @@ use the phone. Each day shows one short text in large letters, an ayah one day a
 lock screen, with the photo alone behind your icons. Under Settings you can choose only ayat, only hadith or
 both together, allow long texts, and set the Hijri date. Your own
 photos go in under Photos: the app keeps a copy, and can use only yours, only its own, or both. Under Widget
-is a home screen widget with the time, the date, the Hijri date and the weather, each of which you can turn
-on or off. Weather is off until you choose a city: then the app asks [Open-Meteo.com](https://open-meteo.com)
-for that city's weather about once an hour, which is the only thing it uses the internet for. If
+is a home screen widget with the time, the date, the Hijri date, the next prayer, the days to Ramadan and the
+weather, each of which you can turn on or off. The internet is only used to find your city and, with Weather on,
+for its weather about once an hour, both from [Open-Meteo.com](https://open-meteo.com). If
 wallpapers stop changing, turn off battery saving for Noor al-Qalb in the phone's settings: some brands
 stop apps in the background.
 
@@ -93,13 +95,19 @@ photos and settings. Or without opening the window:
   copies the words with their reference, **Save image** keeps the wallpaper in the `saved` folder, and
   **Read more** opens the text on its source site, with explanation. The mood clears each morning
 - **Photos:** add your own backgrounds, keep one for a certain mood, or use only yours or only Noor's
-- **Widget** (Windows): the time, the date, the Hijri date and the weather on your desktop, behind your windows.
-  Turn each part on or off, choose its look, and drag it where you like. Weather is off until you choose a city:
-  then Noor asks [Open-Meteo.com](https://open-meteo.com) for that city's weather about once an hour, which is
-  the only thing it uses the internet for. The widget adds about 25 MB of RAM while it is on
+- **Widget** (Windows): the time, the date, the Hijri date, the next prayer, the days to Ramadan and the weather
+  on your desktop, behind your windows. Turn each part on or off, choose its look, and drag it where you like.
+  The internet is only used to find your city and, with Weather on, for its weather about once an hour, both from
+  [Open-Meteo.com](https://open-meteo.com). The widget adds about 25 MB of RAM while it is on
 - **Settings:** each day shows one short text in large letters, an ayah one day and a hadith the next. You can
   choose only ayat, only hadith or both together, allow long texts, move the text to the other side, and set
-  today's Hijri date
+  today's Hijri date. **Language** changes the wallpaper to Bangla; the window itself stays in English.
+  **Light follows the day** makes the photo cooler at dawn, warmer at sunset and darker at night
+
+## Prayer times
+Noor works them out from the position of your city. Choose how Fajr and Isha are found (Karachi, Muslim World
+League, Umm al-Qura, ISNA or Egypt) and whether Asr is Hanafi or standard. They can differ from your mosque's
+timetable by a few minutes, and many timetables add a margin for safety, so follow your mosque where they differ.
 
 ## Your own backgrounds
 The `backgrounds` folder, `config.json` and `saved` are in your Noor al-Qalb folder:
@@ -130,6 +138,9 @@ Most of these are in the window under Settings.
 | key | default | meaning |
 |---|---|---|
 | `show` | `"turns"` | `"turns"` is an ayah one day and a hadith the next. Or `"ayah"`, `"hadith"`, `"both"` |
+| `language` | `"en"` | `"bn"` for Bangla. Only texts with a published Bangla translation are shown |
+| `hadith_arabic` | `true` | Show the Arabic of a hadith that is alone on the wallpaper |
+| `light_follows_day` | `false` | Cooler at dawn, warmer at sunset, darker at night |
 | `long_texts` | `false` | `true` also uses the long texts, in smaller letters |
 | `photos` | `"both"` | `"mine"` uses only your photos, `"noor"` only the ones it came with |
 | `hijri_offset` | `-1` | Days added to the Umm al-Qura date. `-1` matches Bangladesh moon sighting. Use `0` for Saudi dates. |

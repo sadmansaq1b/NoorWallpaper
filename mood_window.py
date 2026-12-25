@@ -35,8 +35,9 @@ LABELS = {
     "unmotivated": "Unmotivated", "overwhelmed": "Overwhelmed",
     "rizq": "Worried about rizq", "grateful": "Grateful", "hopeful": "Hopeful", "driven": "Driven",
 }
-FONTS = [ROOT / "fonts" / f for f in ("CormorantGaramond-Medium.ttf", "Inter-Regular.ttf", "Inter-SemiBold.ttf")]
-WIDTH, HEIGHT, SIDE_W, PAD = 960, 616, 176, 32
+FONTS = [ROOT / "fonts" / f for f in ("CormorantGaramond-Medium.ttf", "Inter-Regular.ttf", "Inter-SemiBold.ttf",
+                                  "HindSiliguri-Regular.ttf")]  # the last for the word বাংলা
+WIDTH, HEIGHT, SIDE_W, PAD = 960, 690, 176, 32
 INNER = WIDTH - SIDE_W - 2 * PAD  # 720
 SITE = "https://sif8.com"
 REPO = "https://github.com/sadmansaq1b/noor-al-qalb"
@@ -324,10 +325,10 @@ class App:
         import weather
         import widget
         look = self.cfg["widget"]
-        self.title(page, "Time and weather", "On your desktop, behind your windows. Drag it anywhere. Double-click it to open Noor.")
+        self.title(page, "Time and prayer", "On your desktop, behind your windows. Drag it anywhere. Double-click it to open Noor.")
         top = tk.Frame(page, bg=NIGHT)
         top.pack(fill="x")
-        w, h = 430, 242
+        w, h = 430, 282
         now = weather.latest(look["city"]) if widget.shows_weather(look) else None
 
         def over(im):
@@ -348,22 +349,25 @@ class App:
         rows.pack(side="right")
 
         def flip(key):
-            on = [k for k in ("time", "date", "hijri", "weather") if (widget.shows_weather(look) if k == "weather" else look[k])]
-            if key == "weather" and not look["city"]:
-                return self.ask_city()
+            on = [k for k in ("time", "date", "hijri", "prayer", "ramadan", "weather")
+                  if look[k] and (look["city"] or k not in ("prayer", "weather"))]
+            if key in ("prayer", "weather") and not look["city"]:
+                return self.ask_city(key)
             if on == [key]:
                 return self.say("Keep at least one of these on")
             self.look(**{key: key not in on})
         items = [("Show on my desktop", look["on"], lambda: self.look(on=not look["on"])),
                  ("Time", look["time"], lambda: flip("time")), ("Date", look["date"], lambda: flip("date")),
                  ("Hijri date", look["hijri"], lambda: flip("hijri")),
+                 ("Next prayer", widget.shows_prayer(look), lambda: flip("prayer")),
+                 ("Days to Ramadan", look["ramadan"], lambda: flip("ramadan")),
                  ("Weather", widget.shows_weather(look), lambda: flip("weather"))]
         for i, (name, on, cmd) in enumerate(items):
-            y = self.px(28 + i * 46.5)
+            y = self.px(22 + i * 39.5)
             self.label(rows, name, 14, TEXT, self.bold if i == 0 else None, CARD).place(x=self.px(18), y=y, anchor="w")
             self.switch(rows, on, cmd).place(x=self.px(INNER - w - 20 - 18), y=y, anchor="e")
             if i:
-                tk.Frame(rows, bg=LINE).place(x=self.px(18), y=y - self.px(23), height=1, width=self.px(INNER - w - 56))
+                tk.Frame(rows, bg=LINE).place(x=self.px(18), y=y - self.px(19.75), height=1, width=self.px(INNER - w - 56))
 
         box = tk.Frame(page, bg=NIGHT)
         box.pack(fill="x", pady=(self.px(16), 0))
@@ -377,17 +381,26 @@ class App:
         pick(0, 0, "Back", "back", {"clear": "Clear", "glass": "Glass", "solid": "Solid"})
         pick(0, 1, "Text", "colour", {"cream": "Cream", "gold": "Gold", "white": "White"})
         pick(1, 0, "Size", "size", {"s": "Small", "m": "Medium", "l": "Large"})
-        if widget.shows_weather(look):
+        if widget.shows_weather(look) or widget.shows_prayer(look):
             f = tk.Frame(box, bg=NIGHT)
             f.grid(row=1, column=1, sticky="w", pady=(0, self.px(12)))
-            self.label(f, "City and degrees", 13, MUTED).pack(anchor="w", pady=(0, self.px(6)))
+            degrees = widget.shows_weather(look)
+            self.label(f, "City and degrees" if degrees else "City", 13, MUTED).pack(anchor="w", pady=(0, self.px(6)))
             line = tk.Frame(f, bg=NIGHT)
             line.pack()
             name = look["city"]["name"]
-            self.button(line, name if len(name) < 24 else name[:22] + "…", self.ask_city, col - 126, 34, size=13, radius=10).pack(side="left")
-            self.segments(line, {False: "°C", True: "°F"}, look["fahrenheit"], lambda v: self.look(fahrenheit=v), 120).pack(side="left", padx=(self.px(6), 0))
-        credit = self.label(page, "Weather data by Open-Meteo.com. It is off until you choose a city. Then Noor asks for that city's "
-                            "weather about once an hour,\nand uses the internet for nothing else.", 11, MUTED, justify="left", cursor="hand2")
+            self.button(line, name if len(name) < 24 else name[:22] + "…", self.ask_city, col - (126 if degrees else 0), 34, size=13, radius=10).pack(side="left")
+            if degrees:
+                self.segments(line, {False: "°C", True: "°F"}, look["fahrenheit"], lambda v: self.look(fahrenheit=v), 120).pack(side="left", padx=(self.px(6), 0))
+        if widget.shows_prayer(look):
+            from prayer import METHOD_NAMES
+            f = tk.Frame(page, bg=NIGHT)
+            f.pack(fill="x", pady=(0, self.px(12)))
+            self.label(f, "Asr (Hanafi or standard) and the way Fajr and Isha are worked out", 13, MUTED).pack(anchor="w", pady=(0, self.px(6)))
+            self.segments(f, {True: "Hanafi", False: "Standard"}, look["hanafi"], lambda v: self.look(hanafi=v), 180).pack(side="left")
+            self.segments(f, METHOD_NAMES, look["method"], lambda v: self.look(method=v), INNER - 200).pack(side="right")
+        credit = self.label(page, "Prayer times are worked out on this computer and can differ from your mosque's by a few minutes.\n"
+                            "The internet is only used to find your city and, with Weather on, for its weather once an hour, from Open-Meteo.com.", 11, MUTED, justify="left", cursor="hand2")
         credit.pack(anchor="w")
         credit.bind("<Button-1>", lambda e: webbrowser.open(weather.SITE))
         if widget.shows_weather(look) and now is None and self.weather_asked != "failed":
@@ -405,22 +418,26 @@ class App:
         rows = [
             ("Each day", "By turns: an ayah one day, a hadith the next",
              ("show", {"turns": "By turns", "ayah": "Ayah", "hadith": "Hadith", "both": "Both"})),
+            ("Language", "The published translations, with the Arabic as always",
+             ("language", {"en": "English", "bn": "বাংলা"})),
+            ("Arabic for hadith", "When a hadith is alone on the wallpaper", ("hadith_arabic", None)),
             ("Short texts only", "Easier to read at a glance", ("long_texts", None)),
             ("Text on the", "Your icons stay clear on the other side", ("text_side", {"left": "Left", "right": "Right"})),
             ("Today's Hijri date", f"{hijri(-1)} in Bangladesh, {hijri(0)} in Saudi Arabia",
              ("hijri_offset", {o: hijri(o) for o in offsets})),
             ("Photos follow my mood", "Soft light for anxious, warm sun for sad", ("photo_follows_mood", None)),
             ("Soften photos", "A gentler finish for tender moods", ("soften_photos", None)),
+            ("Light follows the day", "Cool at dawn, warm at sunset, dark at night", ("light_follows_day", None)),
         ]
-        each = 58
+        each = 48
         box = self.card(page, INNER, each * len(rows) + 8)
         box.pack()
         for i, (name, about, (key, options)) in enumerate(rows):
             y = 4 + each * i
-            self.label(box, name, 14, bg=CARD).place(x=self.px(20), y=self.px(y + 20), anchor="w")
-            self.label(box, about, 12, MUTED, bg=CARD).place(x=self.px(20), y=self.px(y + 40), anchor="w")
+            self.label(box, name, 14, bg=CARD).place(x=self.px(20), y=self.px(y + 16), anchor="w")
+            self.label(box, about, 12, MUTED, bg=CARD).place(x=self.px(20), y=self.px(y + 34), anchor="w")
             if options:
-                w = {"show": 340, "text_side": 180, "hijri_offset": 94 * len(options)}[key]
+                w = {"show": 340, "text_side": 180, "language": 180, "hijri_offset": 94 * len(options)}[key]
                 part = self.segments(box, options, cfg[key], lambda v, k=key: self.setting(**{k: v}), w, CARD)
             else:
                 on = bool(cfg[key]) != (key == "long_texts")
@@ -675,7 +692,7 @@ class App:
                 self.again()
         self.work(lambda: weather.refresh(city), done)
 
-    def ask_city(self):
+    def ask_city(self, turn_on=None):
         """In place of the Widget page: a name to search for, then the places with that name."""
         import weather
         self.turn += 1
@@ -694,13 +711,13 @@ class App:
 
         def choose(c):
             self.weather_asked = None
-            self.look(city=c, weather=True)
+            self.look(city=c, **({turn_on: True} if turn_on else {}))
 
         def done(cities, error):
             if turn != self.turn:
                 return
             if error:
-                return self.say("Couldn't reach the weather service. Are you online?", ok=False)
+                return self.say("Couldn't reach the city search. Are you online?", ok=False)
             if not cities:
                 return self.say(f"No city called {name.get().strip()}. Try its English name.", ok=False)
             self.say("")

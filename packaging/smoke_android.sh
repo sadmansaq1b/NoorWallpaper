@@ -48,6 +48,9 @@ until_state '"last_rendered":"[^"]*\|ayah\|short\|lock"' && state | grep -qE '"c
 sleep 4
 tap "Lock screen" && sleep 1 && shot 6-choice && tap "Lock and home screen"
 until_state '"where":"both".*"last_rendered":"[^"]*both"|"last_rendered":"[^"]*both".*"where":"both"' && ok "the text can go on both screens" || fail "where: $(state)"
+sleep 3
+tap "Language" && sleep 1 && tap "বাংলা"
+until_state '"language":"bn".*"last_rendered":"[^"]*\|bn\||"last_rendered":"[^"]*\|bn\|.*"language":"bn"' && ok "Bangla" || fail "Bangla: $(state)"
 sleep 3; adb shell input keyevent HOME; sleep 3; shot 7-both
 
 # your own photo, through the phone's own picker
@@ -74,12 +77,14 @@ tap "Weather"; sleep 2; adb shell input text Dhaka; sleep 1; shot 16-city
 tap "Search"; sleep 6; shot 17-cities
 tap "Dhaka, .*Bangladesh"; sleep 6
 look | grep -q 'name="now"' && ok "weather for a chosen city" || fail "weather: $(look)"
-adb shell input swipe 500 1800 500 500 300; sleep 2; shot 17-widget-options
+tap "Next prayer"; sleep 1; look | grep -q 'name="prayer" value="true"' && ok "the next prayer" || fail "prayer: $(look)"
+tap "Days to Ramadan"; sleep 1; shot 17-prayer
+adb shell input swipe 500 1800 500 300 300; sleep 1; adb shell input swipe 500 1800 500 300 300; sleep 2; shot 17-widget-options
 tap "Gold"; tap "Clear"; sleep 1; look | grep -q '"colour">gold' && ok "its look can be changed" || fail "look: $(look)"
-adb shell input swipe 500 600 500 1900 200; sleep 4; shot 18-widget-styled
-adb shell input swipe 500 1800 500 500 300; sleep 2
+adb shell input swipe 500 600 500 1900 200; sleep 1; adb shell input swipe 500 600 500 1900 200; sleep 4; shot 18-widget-styled
+adb shell input swipe 500 1800 500 300 300; sleep 1; adb shell input swipe 500 1800 500 300 300; sleep 2
 tap "Glass"; tap "Cream"; sleep 1
-adb shell input swipe 500 700 500 1900 200; sleep 1
+adb shell input swipe 500 700 500 1900 200; sleep 1; adb shell input swipe 500 700 500 1900 200; sleep 1
 tap "Add to home screen"; sleep 3; shot 19-pin
 try_tap "Add automatically" || try_tap "Add to home screen" || try_tap "Add" || fail "the phone didn't offer to add it"
 sleep 4; adb shell input keyevent HOME; sleep 3; shot 20-home-widget
