@@ -34,6 +34,12 @@ def photos(out: Path) -> int:
         dest.parent.mkdir(parents=True, exist_ok=True)
         im.convert("RGB").crop((left, 0, left + w, im.height)).save(dest, quality=88, optimize=True)
         total += dest.stat().st_size
+    own = ROOT / "wallpapers" / "phone"  # Noor's own, already tall
+    for p in own.rglob("*.jpg"):
+        dest = out / p.relative_to(own)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(p, dest)
+        total += p.stat().st_size
     return total
 
 

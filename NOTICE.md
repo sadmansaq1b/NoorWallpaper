@@ -67,8 +67,9 @@ In `fonts/`, each with its licence file alongside:
 - Inter: Rasmus Andersson (`OFL-inter.txt`)
 - Tiro Bangla: Tiro Typeworks (`OFL-tiro-bangla.txt`)
 
-## Photos
-No photos are included in the repo. The installers include the public-domain (CC0) photos
+## Photos and wallpapers
+The wallpapers in [wallpapers/](wallpapers/README.md) were made for Noor and come with it under the
+same licence. No photos are included in the repo. The installers include the public-domain (CC0) photos
 listed in [backgrounds/README.md](backgrounds/README.md), with links to the photographers. That file
 also credits the other photos the download script fetches.
 

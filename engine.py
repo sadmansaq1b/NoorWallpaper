@@ -164,8 +164,8 @@ def backgrounds_dir(cfg) -> Path:
 
 
 def background_roots(cfg) -> list[Path]:
-    """The user's folder, plus the photos that come with the installed app."""
-    return [backgrounds_dir(cfg)] + ([ROOT / "backgrounds"] if FROZEN else [])
+    """The user's folder, plus the photos and wallpapers that come with Noor."""
+    return [backgrounds_dir(cfg), ROOT / "backgrounds" if FROZEN else ROOT / "wallpapers" / "desktop"]
 
 
 def _images(d: Path) -> list[Path]:

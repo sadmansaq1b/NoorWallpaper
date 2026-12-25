@@ -73,6 +73,9 @@ Add a line to `sources/photos.json`. Only CC0 or public-domain photos from Wikim
 no people as the subject and calm space on the right for the text. Add the credit to
 `backgrounds/README.md`.
 
+Noor's own wallpapers are in `wallpapers/`, tall ones for phones and wide ones for computers. Keep the
+middle and lower part of a tall one, and the right half of a wide one, calm enough for the words.
+
 ## Tags
 - Moods: `anxious sad angry lonely unmotivated overwhelmed rizq grateful hopeful driven`
 - Occasions: `friday mon_thu ayyam_bid ramadan last_ten shawwal eid_fitr dhul_hijjah_10 arafah

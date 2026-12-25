@@ -20,6 +20,10 @@ for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8
     if not src.exists():
         raise SystemExit(f"missing {src}: run python get_backgrounds.py --moods")
     datas.append((str(src), folder))
+# Noor's own wallpapers, which are in the repo
+own = ROOT / "wallpapers" / "desktop"
+for src in own.rglob("*.jpg"):
+    datas.append((str(src), (Path("backgrounds") / src.relative_to(own).parent).as_posix()))
 if sys.platform == "win32":
     datas.append((str(ROOT / "packaging" / "noor.ico"), "packaging"))
 for pkg in ("pillow", "hijridate", "uharfbuzz", "freetype-py"):  # carries their licences

@@ -43,7 +43,7 @@ Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qa
 ## Install
 Download the file for your system from the
 [latest release](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest). None of them need
-Python, and all come with 75 photos.
+Python, and all come with 75 photos and a set of quiet wallpapers made for Noor.
 
 | System | File |
 |---|---|
@@ -136,13 +136,13 @@ When running from source they are in the repo folder.
 The easiest way is **Photos**, **Add photos** in the Noor window. You can also put `.jpg`, `.png` or `.webp`
 photos in the `backgrounds` folder yourself. The engine picks one photo
 per day and avoids recent ones. It darkens the text side as much as each photo needs, so the text
-stays readable. The installed app mixes them with the photos it comes with. From source, an empty
-folder gives you the generated backgrounds.
+stays readable. The installed app mixes them with the photos it comes with. From source, Noor
+uses its own [wallpapers](wallpapers/README.md) until you add some.
 
 For photos that match a mood, put them in a subfolder with the mood's name, for example
 `backgrounds\anxious`.
 
-No photos ship with the repo itself. From source, double-click **`get_backgrounds.bat`** to download
+The repo has Noor's own wallpapers but no photos. From source, double-click **`get_backgrounds.bat`** to download
 75 public-domain photos, most of them sorted by mood, from Wikimedia Commons (about 45 MB) and
 18 mosque photos from Pexels (about 11 MB). It opens one Unsplash photo in your browser so you can save it by hand.
 Credits are in [backgrounds/README.md](backgrounds/README.md).

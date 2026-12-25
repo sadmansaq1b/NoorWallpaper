@@ -232,6 +232,10 @@ class SelfTest : Instrumentation() {
             val files = photos(mood)
             draw(mood, short.select(day, hijri, mood, 0, emptyList()).only(if (n % 2 == 0) "ayah" else "hadith"), "$mood/${files[files.size / 2]}")
         }
+        for (own in listOf("still-courtyard", "dawn-sea", "night-of-stars", "rizq/after-rain-terraces", "grateful/white-blossom",
+            "lonely/lit-windows", "angry/forest-pool", "sad/last-light")) {
+            draw("own-${own.substringAfter('/')}", short.select(day, hijri, own.substringBefore('/', "").ifEmpty { null }, 0, emptyList()).only("ayah"), "$own.jpg")
+        }
         val general = photos("")
         val bangla = Content.get(targetContext, "bn")
         draw("bangla-ayah", bangla.short.select(day, hijri, null, 0, emptyList()).only("ayah"), general[2])
