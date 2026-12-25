@@ -66,7 +66,6 @@ In `fonts/`, each with its licence file alongside:
 - Cormorant Garamond: Christian Thalmann (`OFL-cormorant-garamond.txt`)
 - Inter: Rasmus Andersson (`OFL-inter.txt`)
 - Tiro Bangla: Tiro Typeworks (`OFL-tiro-bangla.txt`)
-- Hind Siliguri: Indian Type Foundry (`OFL-hind-siliguri.txt`)
 
 ## Photos
 No photos are included in the repo. The installers include the public-domain (CC0) photos

@@ -59,8 +59,8 @@ XFCE, Cinnamon, MATE, LXQt, LXDE and sway, and uses `feh` elsewhere.
 will have to uninstall this one, which removes your settings and added photos.
 Open the file on your phone and allow your browser to install apps when it asks. Pick a mood
 to set your first wallpaper. From then on a new one comes every day, soon after midnight or when you next
-use the phone. Each day shows one short text in large letters, an ayah one day and a hadith the next, on the
-lock screen, with the photo alone behind your icons. Under Settings you can choose only ayat, only hadith or
+use the phone. Each day shows one short text, an ayah one day and a hadith the next, with the translation in
+large letters and the Arabic smaller above it, on the lock screen, with the photo alone behind your icons. Under Settings you can choose only ayat, only hadith or
 both together, allow long texts, and set the Hijri date. Your own
 photos go in under Photos: the app keeps a copy, and can use only yours, only its own, or both. Under Widget
 is a home screen widget with the time, the date, the Hijri date, the next prayer, the days to Ramadan and the

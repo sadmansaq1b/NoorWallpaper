@@ -190,19 +190,20 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         // Bangla letters are larger than Latin ones at the same size, need more room between lines, and are never spaced out
         private fun small(bold: Boolean, size: Float, colour: Int, line: Float, tracking: Float) =
             if (bn == null) Style(if (bold) "Inter-SemiBold.ttf" else "Inter-Regular.ttf", size, colour, line, tracking)
-            else Style(if (bold) "HindSiliguri-SemiBold.ttf" else "HindSiliguri-Regular.ttf", size * 1.2f, colour, line)
+            else Style("TiroBangla-Regular.ttf", size * 1.2f, colour, line)
         private fun read(name: String, size: Float, colour: Int, line: Float) =
             if (bn == null) Style(name, size, colour, line) else Style("TiroBangla-Regular.ttf", size * .8f, colour, line + .36f)
         private val arabicText = if (sel.what == "hadith" && sel.hadithArabic) sel.hadith.arabic else ""
         val label = small(true, 28 * u, gold, 1.8f, .15f)
         val date = small(false, 26 * u, muted, 1.6f, .10f)
-        val arabic = Style("AmiriQuran.ttf", (if (alone) 88 else 64) * u, white, 2.05f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
-        val meaning = read("CormorantGaramond-MediumItalic.ttf", (if (alone) 58 else 46) * u, soft, 1.24f)
-        val hadith = read("CormorantGaramond-Medium.ttf", (if (arabicText.isNotEmpty()) 54 else if (alone) 66 else 42) * u, if (arabicText.isEmpty()) white else soft, 1.28f)
+        // The translation is what most people read, so it is the largest and brightest. The Arabic stays above it, smaller.
+        val arabic = Style("AmiriQuran.ttf", (if (alone) 54 else 46) * u, soft, 2.05f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
+        val meaning = read("CormorantGaramond-Medium.ttf", (if (alone) 74 else 52) * u, white, 1.24f)
+        val hadith = read("CormorantGaramond-Medium.ttf", (if (alone) 74 else 50) * u, white, 1.24f)
         val ref = small(false, 25 * u, muted, 1.5f, .06f)
         val grade = small(false, 25 * u, gold, 1.5f, .06f)
-        val hadithArabic = Style("Amiri-Regular.ttf", 66 * u, white, 1.7f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
-        val sign = Style("Amiri-Regular.ttf", (if (alone) 66 else 42) * u, gold, 1f)
+        val hadithArabic = Style("Amiri-Regular.ttf", 46 * u, soft, 1.7f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
+        val sign = Style("Amiri-Regular.ttf", (if (alone) 74 else 50) * u, gold, 1f)
 
         val head = if (bn != null) "${bn.list("days", day.dayOfWeek.value - 1)}  ·  ${Bangla.digits(hijri.day)} ${bn.list("hijri", hijri.month - 1)} ${Bangla.digits(hijri.year)}"
             else "${DAY.format(day)}  ·  ${hijri.day} ${HIJRI_MONTHS[hijri.month - 1]} ${hijri.year}".uppercase(Locale.ENGLISH)
@@ -232,7 +233,15 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         }
         val what = sel.what
 
+        /** As few lines as possible, and those about equally long, so that no word is left alone at the end. */
         private fun wrap(text: String, s: Style): List<String> {
+            val lines = wrap(text, s, column)
+            var narrow = lines
+            for (part in 19 downTo 11) narrow = wrap(text, s, column * part / 20).takeIf { it.size == lines.size } ?: break
+            return narrow
+        }
+
+        private fun wrap(text: String, s: Style, column: Float): List<String> {
             val lines = ArrayList<String>()
             var cur = ""
             for (word in text.split(' ', '\n').filter { it.isNotEmpty() }) {

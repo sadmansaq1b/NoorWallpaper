@@ -130,11 +130,12 @@ class Content(val ayat: List<Entry>, val hadith: List<Entry>, private val words:
 
     operator fun get(id: String): Entry? = byId[id]
 
-    /** Only the short texts, whole as they are. A mood with few of them also gets its next shortest. */
+    /** Only the short texts, whole as they are. A mood with few of them also gets its next shortest.
+     *  Shorter than on a computer, as a phone is narrow. */
     val short: Content by lazy {
         fun few(all: List<Entry>): List<Entry> {
-            val keep = all.filter { it.length <= 1 }.toHashSet()
-            for (mood in MOODS.keys) keep += all.filter { mood in it.tags }.sortedBy { it.length }.take(12).filter { it.length <= 1.5f }
+            val keep = all.filter { it.length <= .75f }.toHashSet()
+            for (mood in MOODS.keys) keep += all.filter { mood in it.tags }.sortedBy { it.length }.take(8).filter { it.length <= 1.5f }
             return all.filter { it in keep }
         }
         Content(few(ayat), few(hadith), words)

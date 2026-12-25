@@ -50,11 +50,11 @@ for kind in ("ayat", "hadith"):
 for tag in [*core.OCCASION_LABELS, *core.MOODS]:
     if tag not in core.bangla_words()["labels"]:
         errors.append(f"words_bn.json has no label for {tag}")
-fonts_bn = {n: core.arfont(n, 27) for n in ("TiroBangla-Regular.ttf", "HindSiliguri-Regular.ttf", "Amiri-Regular.ttf")}
+fonts_bn = {n: core.arfont(n, 27) for n in ("TiroBangla-Regular.ttf", "Amiri-Regular.ttf")}
 for kind in ("ayat", "hadith"):
     for x in bangla[kind]:
         for name, text in (("TiroBangla-Regular.ttf", x.get("text", x.get("meaning"))), ("Amiri-Regular.ttf", x.get("ar", "")),
-                           ("HindSiliguri-Regular.ttf", (x["ref"] + x.get("grade", "")).upper())):
+                           ("TiroBangla-Regular.ttf", (x["ref"] + x.get("grade", "")).upper())):
             if text and any(i.codepoint == 0 for i, _ in fonts_bn[name].shape(text)):
                 errors.append(f"{x['id']} in Bangla: {name} cannot draw all of it")
 

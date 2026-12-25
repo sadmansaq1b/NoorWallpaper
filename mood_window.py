@@ -36,7 +36,7 @@ LABELS = {
     "rizq": "Worried about rizq", "grateful": "Grateful", "hopeful": "Hopeful", "driven": "Driven",
 }
 FONTS = [ROOT / "fonts" / f for f in ("CormorantGaramond-Medium.ttf", "Inter-Regular.ttf", "Inter-SemiBold.ttf",
-                                  "HindSiliguri-Regular.ttf")]  # the last for the word বাংলা
+                                  "TiroBangla-Regular.ttf")]  # the last for the word বাংলা
 WIDTH, HEIGHT, SIDE_W, PAD = 960, 690, 176, 32
 INNER = WIDTH - SIDE_W - 2 * PAD  # 720
 SITE = "https://sif8.com"

@@ -494,8 +494,8 @@ def text_fonts(language, what="both"):
     """name -> font at a size, for the parts of the wallpaper that aren't Arabic. The Bangla letters are
     larger than the Latin ones at the same size."""
     if language == "bn":
-        return {"label": lambda n: arfont("HindSiliguri-SemiBold.ttf", round(n * 1.28)),
-                "small": lambda n: arfont("HindSiliguri-Regular.ttf", round(n * 1.28)),
+        return {"label": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 1.28)),
+                "small": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 1.28)),
                 "meaning": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 0.82)),
                 "hadith": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 0.82))}
     return {"label": lambda n: font("Inter-SemiBold.ttf", round(n)), "small": lambda n: font("Inter-Regular.ttf", round(n)),
