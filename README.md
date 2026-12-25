@@ -2,8 +2,21 @@
 
 *Light of the heart.*
 
+**A reminder on your screen, and nothing running behind it that you would notice.**
+
 Every day, a new wallpaper with one short ayah or hadith, in Arabic with English or Bangla (বাংলা).
 The picks follow the Hijri date and your mood. For Windows, macOS, Linux and Android.
+
+Noor is a still picture, not a live wallpaper: no video, no animation, no 3D engine and no browser inside.
+It draws your wallpaper, sets it, and goes quiet.
+
+| On Windows, while you work | |
+|---|---|
+| Memory | about 15 MB, and about 20 MB more with the desktop widget on |
+| Processor | about 0% |
+| Internet | not needed. Only the widget uses it, to find your city and for weather |
+| Account, ads, tracking | none |
+
 It was called Noor Wallpaper until version 1.2.0.
 
 ![Choosing the mood Anxious: the wallpaper changes to "So surely with hardship comes ease"](docs/set-mood.webp)
@@ -23,7 +36,7 @@ Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qa
 - In Bangla there are 839 of these texts: 633 passages and 206 ahadith, from published translations, word for word
 - Next prayer time and days to Ramadan in the widget on Windows and Android, worked out on your own device
 - Arabic is pulled from a verified Uthmani text by reference, never typed by hand
-- Idles at about 0% CPU and 25 MB of RAM. No tray icon, no sound
+- No tray icon, no sound
 
 ## Install
 Download the file for your system from the
@@ -98,7 +111,7 @@ photos and settings. Or without opening the window:
 - **Widget** (Windows): the time, the date, the Hijri date, the next prayer, the days to Ramadan and the weather
   on your desktop, behind your windows. Turn each part on or off, choose its look, and drag it where you like.
   The internet is only used to find your city and, with Weather on, for its weather about once an hour, both from
-  [Open-Meteo.com](https://open-meteo.com). The widget adds about 25 MB of RAM while it is on
+  [Open-Meteo.com](https://open-meteo.com). The widget adds about 20 MB of RAM while it is on
 - **Settings:** each day shows one short text in large letters, an ayah one day and a hadith the next. You can
   choose only ayat, only hadith or both together, allow long texts, move the text to the other side, and set
   today's Hijri date. **Language** changes the wallpaper to Bangla; the window itself stays in English.
