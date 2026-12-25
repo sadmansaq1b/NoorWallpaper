@@ -40,7 +40,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         "grateful" to Finish(.22f, .96f, 1.05f, Color.rgb(255, 226, 190), .06f, 30),
         "hopeful" to Finish(.22f, .98f, 1.05f, Color.rgb(255, 220, 176), .06f, 30),
     )
-    private val plain = Finish(0f, 1f, 1f, 0, 0f, 50)
+    private val plain = Finish(0f, 1f, 1f, 0, 0f, 20)
 
     /** As LIGHT in wallpaper_core.py. By day a photo stays as it is. */
     private val lights = mapOf(
@@ -49,10 +49,11 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         "night" to Finish(0f, .95f, .85f, Color.rgb(146, 168, 222), .14f, 60),
     )
 
-    private val gold = Color.rgb(222, 190, 130)
-    private val white = Color.rgb(244, 240, 230)
-    private val soft = Color.rgb(214, 208, 196)
-    private val muted = Color.rgb(200, 195, 184)
+    /** The colours of the text: light on most photos, dark on bright ones. As Ink in wallpaper_core.py. */
+    private class Ink(val dark: Boolean, val white: Int, val soft: Int, val muted: Int, val gold: Int)
+
+    private val lightInk = Ink(false, Color.rgb(255, 253, 247), Color.rgb(238, 234, 224), Color.rgb(232, 227, 216), Color.rgb(242, 216, 166))
+    private val darkInk = Ink(true, Color.rgb(28, 24, 22), Color.rgb(48, 42, 38), Color.rgb(54, 47, 42), Color.rgb(74, 46, 12))
 
     // The text stays between the lock screen's clock and its buttons.
     private val top = h * TOP
@@ -65,9 +66,10 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         val c = Canvas(out)
         drawPhoto(c, photo, finishes[sel.mood] ?: plain, lights[light])
         if (text) {
-            val l = fit(day, hijri, sel)
-            val y = top + (bottom - top - l.total) / 2
-            shade(c, out, y / h, (y + l.total) / h)
+            val size = fit(day, hijri, sel, lightInk)
+            val y = top + (bottom - top - size.total) / 2
+            val ink = veil(c, out, y / h, (y + size.total) / h)
+            val l = if (ink.dark) fit(day, hijri, sel, ink) else size
             drawText(c, l, y)
         }
         return out
@@ -102,27 +104,33 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     }
 
     /**
-     * One even shade behind the text, fading out above and below it. Bright photos get as
-     * much as they need, dark ones still get COLUMN_MIN_SHADE.
+     * How bright the photo is behind the text decides which ink it gets, as choose_ink in wallpaper_core.py.
+     * Then one even veil goes there, black behind light text and white behind dark text, fading out above and below.
      */
-    private fun shade(c: Canvas, out: Bitmap, from: Float, to: Float) {
+    private fun veil(c: Canvas, out: Bitmap, from: Float, to: Float): Ink {
         val check = Bitmap.createScaledBitmap(out, 40, 80, true)
         val seen = IntArray(40 * 80)
         check.getPixels(seen, 0, 40, 0, 0, 40, 80)
         val levels = seen.copyOfRange((80 * from).toInt() * 40, (80 * to).toInt() * 40).map { luma(it) }.sorted()
-        val bright = levels[(levels.size * .9).toInt()]
-        val alpha = max(COLUMN_MIN_SHADE, 255 * (1 - COLUMN_MAX / max(bright, 1f)))
+        val low = levels[(levels.size * .1).toInt()]
+        val high = levels[(levels.size * .9).toInt()]
+        val lift = max(0f, 255 * (LIGHT_MIN - low) / max(255 - low, 1f))
+        val dim = max(MIN_SHADE, 255 * (1 - SHADE_MAX / max(high, 1f)))
+        val ink = if (lift < dim) darkInk else lightInk
+        val alpha = min(lift, dim)
+        val tone = if (ink.dark) 255 else 0
         fun ease(t: Float) = t.coerceIn(0f, 1f).let { x -> x * x * (3 - 2 * x) }
         val stops = FloatArray(41) { it / 40f }
         val shades = IntArray(41) {
             val above = ease((stops[it] - from + .30f) / .30f)
             val below = 1 - .6f * ease((stops[it] - to) / .25f)
-            Color.argb((alpha * above * below).toInt(), 0, 0, 0)
+            Color.argb((alpha * above * below).toInt(), tone, tone, tone)
         }
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
             isDither = true
             shader = LinearGradient(0f, 0f, 0f, h.toFloat(), shades, stops, Shader.TileMode.CLAMP)
         })
+        return ink
     }
 
     private fun luma(p: Int) = .299f * Color.red(p) + .587f * Color.green(p) + .114f * Color.blue(p)
@@ -172,38 +180,41 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     // ── text ──
     private fun font(name: String) = fonts.getOrPut(name) { Typeface.createFromAsset(ctx.assets, "fonts/$name") }
 
-    private inner class Style(name: String, size: Float, colour: Int, val lineHeight: Float, tracking: Float = 0f) {
+    private inner class Style(name: String, size: Float, colour: Int, val lineHeight: Float, tracking: Float = 0f, glow: Float = 0f) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = font(name)
             textSize = size
             color = colour
             letterSpacing = tracking
+            if (glow > 0) setShadowLayer(glow, 0f, 0f, if (Color.red(colour) < 128) GLOW else SHADOW)
         }
         val height get() = paint.textSize * lineHeight
     }
 
-    private inner class Layout(day: LocalDate, hijri: Hijri, sel: Selection, scale: Float) {
+    private inner class Layout(day: LocalDate, hijri: Hijri, sel: Selection, scale: Float, val ink: Ink) {
         val u = min(w / 1080f, h / 2000f) * scale
         val gap = 30 * u
+        // a soft shadow right behind light letters, or a glow behind dark ones, so the photo itself is changed less
+        private val glow = 14 * u
         val alone = sel.what != "both"  // one text gets bigger letters
         val bn = sel.words
         // Bangla letters are larger than Latin ones at the same size, need more room between lines, and are never spaced out
         private fun small(bold: Boolean, size: Float, colour: Int, line: Float, tracking: Float) =
-            if (bn == null) Style(if (bold) "Inter-SemiBold.ttf" else "Inter-Regular.ttf", size, colour, line, tracking)
-            else Style("TiroBangla-Regular.ttf", size * 1.2f, colour, line)
+            if (bn == null) Style(if (bold) "Inter-SemiBold.ttf" else "Inter-Regular.ttf", size, colour, line, tracking, glow)
+            else Style("TiroBangla-Regular.ttf", size * 1.2f, colour, line, glow = glow)
         private fun read(name: String, size: Float, colour: Int, line: Float) =
-            if (bn == null) Style(name, size, colour, line) else Style("TiroBangla-Regular.ttf", size * .8f, colour, line + .36f)
+            if (bn == null) Style(name, size, colour, line, glow = glow) else Style("TiroBangla-Regular.ttf", size * .8f, colour, line + .36f, glow = glow)
         private val arabicText = if (sel.what == "hadith" && sel.hadithArabic) sel.hadith.arabic else ""
-        val label = small(true, 28 * u, gold, 1.8f, .15f)
-        val date = small(false, 26 * u, muted, 1.6f, .10f)
+        val label = small(true, 28 * u, ink.gold, 1.8f, .15f)
+        val date = small(false, 26 * u, ink.muted, 1.6f, .10f)
         // The translation is what most people read, so it is the largest and brightest. The Arabic stays above it, smaller.
-        val arabic = Style("AmiriQuran.ttf", (if (alone) 54 else 46) * u, soft, 2.05f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
-        val meaning = read("CormorantGaramond-Medium.ttf", (if (alone) 74 else 52) * u, white, 1.24f)
-        val hadith = read("CormorantGaramond-Medium.ttf", (if (alone) 74 else 50) * u, white, 1.24f)
-        val ref = small(false, 25 * u, muted, 1.5f, .06f)
-        val grade = small(false, 25 * u, gold, 1.5f, .06f)
-        val hadithArabic = Style("Amiri-Regular.ttf", 46 * u, soft, 1.7f).apply { paint.textLocale = Locale.forLanguageTag("ar") }
-        val sign = Style("Amiri-Regular.ttf", (if (alone) 74 else 50) * u, gold, 1f)
+        val arabic = Style("AmiriQuran.ttf", (if (alone) 54 else 46) * u, ink.soft, 2.05f, glow = glow).apply { paint.textLocale = Locale.forLanguageTag("ar") }
+        val meaning = read("CormorantGaramond-Medium.ttf", (if (alone) 74 else 52) * u, ink.white, 1.24f)
+        val hadith = read("CormorantGaramond-Medium.ttf", (if (alone) 74 else 50) * u, ink.white, 1.24f)
+        val ref = small(false, 25 * u, ink.muted, 1.5f, .06f)
+        val grade = small(false, 25 * u, ink.gold, 1.5f, .06f)
+        val hadithArabic = Style("Amiri-Regular.ttf", 46 * u, ink.soft, 1.7f, glow = glow).apply { paint.textLocale = Locale.forLanguageTag("ar") }
+        val sign = Style("Amiri-Regular.ttf", (if (alone) 74 else 50) * u, ink.gold, 1f, glow = glow)
 
         val head = if (bn != null) "${bn.list("days", day.dayOfWeek.value - 1)}  ·  ${Bangla.digits(hijri.day)} ${bn.list("hijri", hijri.month - 1)} ${Bangla.digits(hijri.year)}"
             else "${DAY.format(day)}  ·  ${hijri.day} ${HIJRI_MONTHS[hijri.month - 1]} ${hijri.year}".uppercase(Locale.ENGLISH)
@@ -271,13 +282,13 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         }
     }
 
-    private fun fit(day: LocalDate, hijri: Hijri, sel: Selection): Layout {
-        for (scale in SCALES) Layout(day, hijri, sel, scale).let { if (it.total <= bottom - top) return it }
-        return Layout(day, hijri, sel, SCALES.last())
+    private fun fit(day: LocalDate, hijri: Hijri, sel: Selection, ink: Ink): Layout {
+        for (scale in SCALES) Layout(day, hijri, sel, scale, ink).let { if (it.total <= bottom - top) return it }
+        return Layout(day, hijri, sel, SCALES.last(), ink)
     }
 
     /** Height of the text as a share of the room it has. For SelfTest: above 1 is a bug. */
-    fun fill(day: LocalDate, hijri: Hijri, sel: Selection) = fit(day, hijri, sel).total / (bottom - top)
+    fun fill(day: LocalDate, hijri: Hijri, sel: Selection) = fit(day, hijri, sel, lightInk).total / (bottom - top)
 
     private fun drawText(c: Canvas, l: Layout, from: Float) {
         var y = from
@@ -295,7 +306,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         }
         if (l.what == "both") {
             y += l.gap * 1.2f
-            ornament(c, w / 2f, y + 7 * l.u, column * .5f, 9 * l.u)
+            ornament(c, w / 2f, y + 7 * l.u, column * .5f, 9 * l.u, l.ink.gold)
             y += 14 * l.u + l.gap
             lines(listOf(l.hadithHead), l.label)
         }
@@ -312,8 +323,8 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         }
     }
 
-    private fun ornament(c: Canvas, x: Float, y: Float, width: Float, s: Float) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold; alpha = 110; strokeWidth = max(1f, s / 6); style = Paint.Style.STROKE }
+    private fun ornament(c: Canvas, x: Float, y: Float, width: Float, s: Float, colour: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour; alpha = 110; strokeWidth = max(1f, s / 6); style = Paint.Style.STROKE }
         c.drawLine(x - width / 2, y, x - s * 1.8f, y, p)
         c.drawLine(x + s * 1.8f, y, x + width / 2, y, p)
         p.alpha = 220
@@ -333,8 +344,12 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     companion object {
         const val TOP = .30f
         const val BOTTOM = .89f
-        private const val COLUMN_MAX = 62f  // the shade covers most of a phone, so it is lighter than on a computer
-        private const val COLUMN_MIN_SHADE = 100f
+        // as in wallpaper_core.py
+        private const val LIGHT_MIN = 168f
+        private const val SHADE_MAX = 106f
+        private const val MIN_SHADE = 30f
+        private val SHADOW = Color.argb(150, 0, 0, 0)
+        private val GLOW = Color.argb(150, 255, 255, 255)
         private const val SALAH = "ﷺ"
         private val SCALES = floatArrayOf(1f, .92f, .85f, .78f, .72f, .66f, .6f, .54f)
         private val SMOOTH = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)

@@ -12,7 +12,7 @@ import math
 import random
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
@@ -399,7 +399,7 @@ def generated_background(size, seed):
     gx, gy, gr = int(W * 0.70), int(H * 0.48), int(H * 0.55)
     gd.ellipse([gx - gr, gy - gr, gx + gr, gy + gr], fill=accent + (34,))
     img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(H // 6)))
-    return img.convert("RGB"), accent
+    return img.convert("RGB"), replace(LIGHT_INK, accent=accent)
 
 
 # How a photo is softened for a mood: the photo should answer the feeling, not mirror it.
@@ -417,7 +417,7 @@ FINISH = {
     "grateful":    dict(glow=0.22, contrast=0.96, colour=1.05, tint=((255, 226, 190), 0.06), shade=30),
     "hopeful":     dict(glow=0.22, contrast=0.98, colour=1.05, tint=((255, 220, 176), 0.06), shade=30),
 }
-PLAIN = dict(glow=0, contrast=1, colour=1, tint=None, shade=70)
+PLAIN = dict(glow=0, contrast=1, colour=1, tint=None, shade=25)
 
 
 # The same photo at another time of day, for "Light follows the day". By day it stays as it is.
@@ -444,8 +444,34 @@ def soften(im: Image.Image, glow, contrast, colour, tint) -> Image.Image:
     return im
 
 
-COLUMN_MAX = 44  # how bright (0-255) a photo may stay behind the text
-COLUMN_MIN_SHADE = 125  # 0-255, the least shade behind the text, so every photo feels the same
+@dataclass(frozen=True)
+class Ink:
+    """The colours of the text: light on most photos, dark on bright ones."""
+    dark: bool
+    white: tuple
+    soft: tuple
+    muted: tuple
+    accent: tuple
+
+
+LIGHT_INK = Ink(False, (255, 253, 247), (238, 234, 224), (232, 227, 216), (242, 216, 166))
+DARK_INK = Ink(True, (28, 24, 22), (48, 42, 38), (54, 47, 42), (74, 46, 12))
+
+# How bright (0-255) the photo is where the text goes decides which ink it gets: the one that
+# needs the photo changed the least.
+LIGHT_MIN = 168  # dark text: the darkest tenth behind it is lifted to this
+SHADE_MAX = 106  # light text: the brightest tenth behind it is brought down to this
+MIN_SHADE = 30  # 0-255, the least shade behind light text
+
+
+def choose_ink(levels) -> tuple[Ink, float]:
+    """The ink for a photo, and how much white or black (0-255) goes behind the text.
+    levels: how bright the photo is there, as a list of 0-255."""
+    levels = sorted(levels)
+    low, high = levels[int(len(levels) * 0.1)], levels[int(len(levels) * 0.9)]
+    lift = max(0, 255 * (LIGHT_MIN - low) / max(255 - low, 1))
+    shade = max(MIN_SHADE, 255 * (1 - SHADE_MAX / max(high, 1)))
+    return (DARK_INK, lift) if lift < shade else (LIGHT_INK, shade)
 
 
 def photo_background(path: Path, size, text_side="right", finish=PLAIN, light="day"):
@@ -462,26 +488,29 @@ def photo_background(path: Path, size, text_side="right", finish=PLAIN, light="d
         im = soften(im, 0, now["contrast"], now["colour"], now["tint"])
         im = Image.blend(im, Image.new("RGB", size), now["shade"] / 255)
 
-    # One even shade centred on the text column. Bright photos get as much as they need to
-    # bring the column down to COLUMN_MAX; dark ones still get COLUMN_MIN_SHADE.
+    # One even veil centred on the text column: black behind light text, white behind dark text.
     centre = 0.70 if text_side == "right" else 0.30
     col = im.crop((int(W * (centre - 0.2)), int(H * 0.08), int(W * (centre + 0.2)), int(H * 0.92)))
-    levels = sorted(col.convert("L").resize((40, 40), Image.BOX).getdata())
-    bright = levels[int(len(levels) * 0.9)]
-    alpha = max(COLUMN_MIN_SHADE, 255 * (1 - COLUMN_MAX / max(bright, 1)))
+    ink, alpha = choose_ink(col.convert("L").resize((40, 40), Image.BOX).tobytes())
     soft = Image.new("L", (256, 1))
     for x in range(256):
         inward = centre - x / 255 if text_side == "right" else x / 255 - centre
         away = min(1, max(0.0, inward - 0.20) / 0.48)  # full from the screen edge past the text, then fades out
         soft.putpixel((x, 0), int(alpha * (1 - away ** 2 * (3 - 2 * away))))
-    im.paste((0, 0, 0), (0, 0), soft.resize(size, Image.BICUBIC))
-    return im, (222, 190, 130)
+    im.paste((255, 255, 255) if ink.dark else (0, 0, 0), (0, 0), soft.resize(size, Image.BICUBIC))
+    return im, ink
+
+
+def text_shadow(img: Image.Image, over: Image.Image, dark=False):
+    """A soft shadow right behind light letters, or a soft glow behind dark ones, so the photo itself is changed less."""
+    W, H = img.size
+    letters = over.getchannel("A").resize((W // 2, H // 2), Image.BOX)
+    for radius, strength in ((H / 135, 0.75), (H / 540, 0.45)):
+        shadow = letters.filter(ImageFilter.GaussianBlur(radius / 2)).point(lambda v: int(v * strength))
+        img.paste((255, 255, 255) if dark else (0, 0, 0), (0, 0), shadow.resize((W, H), Image.BILINEAR))
 
 
 # ── layout / render ──────────────────────────────────────────────────
-WHITE, SOFT, MUTED = (244, 240, 230), (214, 208, 196), (200, 195, 184)
-
-
 def _ornament(draw, cx, cy, w, accent, s):
     draw.line([(cx - w / 2, cy), (cx - s * 1.8, cy)], fill=accent + (110,), width=max(1, s // 6))
     draw.line([(cx + s * 1.8, cy), (cx + w / 2, cy)], fill=accent + (110,), width=max(1, s // 6))
@@ -567,10 +596,11 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
     W, H = size
 
     if background:
-        bg, accent = photo_background(background, size, text_side,
+        bg, ink = photo_background(background, size, text_side,
                                       FINISH.get(mood, PLAIN) if soft else PLAIN, light)
     else:
-        bg, accent = generated_background(size, seed=day.isoformat())
+        bg, ink = generated_background(size, seed=day.isoformat())
+    WHITE, SOFT, MUTED, accent = ink.white, ink.soft, ink.muted, ink.accent
     img = bg.convert("RGBA")
     over = Image.new("RGBA", size, (0, 0, 0, 0))
     d = ImageDraw.Draw(over)
@@ -590,8 +620,9 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
         else:
             draw_latin(d, over, (cx - text_w(d, s, f) / 2, y), s, f, fill)
 
-    def hadith_line(ln, f, f_sym, fill=WHITE + (235,)):
+    def hadith_line(ln, f, f_sym, fill=None):
         """ﷺ isn't in the Latin font: draw it with Amiri."""
+        fill = fill or WHITE + (255,)
         if "ﷺ" not in ln:
             return centered(ln, f, fill)
         parts = ln.split("ﷺ")
@@ -640,6 +671,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
         for ln in grade:
             y += 28 * k
             centered(ln, f_lab2, accent + (230,), 2.1 * k)
+        text_shadow(img, over, ink.dark)
         img.alpha_composite(over)
         return img.convert("RGB"), sel
 
@@ -685,6 +717,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
         y += f_ref.size * 1.7
         centered(ln, f_ref, accent + (230,), trk * 0.8)
 
+    text_shadow(img, over, ink.dark)
     img.alpha_composite(over)
     return img.convert("RGB"), sel
 

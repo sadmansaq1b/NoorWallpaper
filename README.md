@@ -33,6 +33,8 @@ Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qa
   It remembers what it has shown, so you see new ones before repeats
 - The photo answers your mood: soft pastel light for anxious, warm sun for sad, glowing evenings for
   lonely, open roads for unmotivated. Tender moods also get a softer, warmer finish
+- The text is light on dark photos and dark on bright ones. Noor measures the photo behind the words and
+  picks the colour that lets the photo stay closest to how it was taken
 - In Bangla there are 839 of these texts: 633 passages and 206 ahadith, from published translations, word for word
 - Next prayer time and days to Ramadan in the widget on Windows and Android, worked out on your own device
 - Arabic is pulled from a verified Uthmani text by reference, never typed by hand
