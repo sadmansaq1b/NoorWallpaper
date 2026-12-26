@@ -47,6 +47,9 @@ def shoot(name):
     cmd = {"darwin": ["screencapture", "-x"], "linux": ["import", "-window", "root"]}.get(sys.platform)
     if sys.platform == "win32":
         from PIL import ImageGrab
+        if name != "window":  # the build's own console lies over the desktop
+            subprocess.run(["powershell", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"], timeout=30)
+            time.sleep(1.5)
         ImageGrab.grab().save(shots / f"{name}.png")
     if cmd:
         subprocess.run([*cmd, str(shots / f"{name}.png")], timeout=30)

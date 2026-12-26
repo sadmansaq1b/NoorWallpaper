@@ -142,7 +142,7 @@ class App:
         self.view, self.query, self.place, self.tab = "both", "", 0, "wallpaper"
         self.filters, self.order = {}, "new"  # what narrows the wallpapers down, and how they are sorted
         self.list: list[Path] = []  # the wallpapers that a preview goes through
-        self.hero = (None, None, None)  # what the last drawn one shows, the picture, and a tiny one
+        self.hero = (None, None, None, None)  # what the last drawn one shows, the picture, a tiny one, and where its text is
         self.full = None
         self.body = None
         self.build()
@@ -218,7 +218,7 @@ class App:
         self.body = None
         self.images.clear()
         self.photos.clear()
-        self.hero = (None, None, None)
+        self.hero = (None, None, None, None)
         root.configure(bg=NIGHT)
         side = tk.Frame(root, bg=SIDE, width=self.px(SIDE_W))
         side.pack(side="left", fill="y")
@@ -494,6 +494,7 @@ class App:
 
     def _hero(self, page, W, H):
         """Today's wallpaper, drawn for this shape, with its name and what can be done with it."""
+        import wallpaper_core as core
         self.showing = self._stamp()
         photo = engine.find_photo(self.cfg, self.state.get("bg"))
         at = (self.state.get("text_box") or [.6, 0, .8, 1])[0]
@@ -503,18 +504,54 @@ class App:
         view.create_image(0, 0, anchor="nw", tags="back")
         what = (self.showing, str(photo), W, H)
 
-        def show(im):
-            self.hero = (what, ImageTk.PhotoImage(self._round(im, 20, NIGHT)), im.resize((64, 36)))
+        def show(im, box=None):
+            self.hero = (what, ImageTk.PhotoImage(self._round(im, 20, NIGHT)), im.resize((128, 72), Image.BOX), box or self.hero[3])
             view.itemconfigure("back", image=self.hero[1])
-            name_colour()
-        def name_colour():
-            if small := self.hero[2]:
-                x = 0 if side == "left" else 38
-                levels = sorted(small.crop((x, 26, x + 26, 32)).convert("L").tobytes())
-                view.itemconfigure("name", fill=CREAM if levels[len(levels) // 2] < 135 else INK)
+            fit_name()
+
+        def fit_name():
+            """As large as there is room for beside the text of the wallpaper, and light or dark, whichever stands out."""
+            small, box = self.hero[2], self.hero[3] or self.state.get("text_box")
+            if not photo or not small:
+                return
+            left, right = x0, W / self.k - m
+            if box and box[3] * H > (y - 84) * self.k:  # they would meet
+                if side == "left":
+                    right = box[0] * W / self.k - 18
+                else:
+                    left = max(x0, box[2] * W / self.k + 18)
+            room, words = right - left, title
+            size = next((n for n in (36, 32, 28, 24, 21) if self.measure(title, n, self.serif) <= room), 18)
+            while self.measure(words, size, self.serif) > room and len(words) > 8:
+                words = words.rstrip("…")[:-1].rstrip() + "…"
+            view.itemconfigure("title", text=words, font=self.font(size, self.serif))
+            view.coords("title", self.px(left), self.px(y - 40))
+            view.coords("about", self.px(left + 1), self.px(y - 18))
+            light, dark = (core.luminance(tuple(v // 257 for v in self.root.winfo_rgb(c))) for c in (CREAM, INK))
+            for tag in ("title", "about"):
+                l, t, r, b = (v * n / s for v, n, s in zip(view.bbox(tag), (128, 72) * 2, (W, H) * 2))
+                data = small.crop((int(l), int(t), int(r) + 1, int(b) + 1)).convert("RGB").tobytes()
+                levels = sorted(core.luminance(data[i:i + 3]) for i in range(0, len(data), 3))
+                cream, ink = core.contrast(light, levels[len(levels) * 19 // 20]), core.contrast(dark, levels[len(levels) // 20])
+                view.itemconfigure(tag, fill=CREAM if cream >= ink else INK)
+
+        buttons = [("shuffle", "Shuffle", self.shuffle), ("photos", "Another photo", self.new_photo), ("copy", "Copy the text", self.copy_text),
+                   ("save", "Save the picture", self.save_image), ("read", "Read more about it", self.read_more)]
+        r, gap, m = 42, 8, 26
+        first = self.measure("Shuffle", 14, self.bold) + 60
+        x = x0 = m if side != "right" else W / self.k - m - first - (r + gap) * (len(buttons) - (0 if photo else 1))
+        y = H / self.k - m - r
+        if photo:
+            a = engine.about(photo)
+            title = a.get("name", "Your own photo")
+            view.create_text(0, 0, text=title, fill=CREAM, anchor="sw", tags="title")
+            view.create_text(0, 0, text=f"{a['kind']}  ·  {a['by']}" if a and a["by"] != "Unknown" else a.get("kind", "From your photos"),
+                             font=self.font(13), fill=CREAM, anchor="sw", tags="about")
         if self.hero[0] == what:
             view.itemconfigure("back", image=self.hero[1])
+            fit_name()
         else:
+            self.hero = (None, *self.hero[1:3], None)
             try:
                 show(self.cut(photo or engine.current_image(), W, H))
             except (OSError, AttributeError, TypeError):  # none yet, or being written this moment
@@ -525,21 +562,9 @@ class App:
 
                 def done(result, error):
                     if turn == self.turn and result:
-                        show(result[0])
+                        show(result[0], result[1].box)
                 self.work(lambda: engine.draw(cfg, st, dt.date.today(), (W, H), photo, engine.light_now(cfg)), done)
 
-        buttons = [("shuffle", "Shuffle", self.shuffle), ("photos", "Another photo", self.new_photo), ("copy", "Copy the text", self.copy_text),
-                   ("save", "Save the picture", self.save_image), ("read", "Read more about it", self.read_more)]
-        r, gap, m = 42, 8, 26
-        first = self.measure("Shuffle", 14, self.bold) + 60
-        x = m if side != "right" else W / self.k - m - first - (r + gap) * (len(buttons) - (0 if photo else 1))
-        y = H / self.k - m - r
-        if photo:
-            a = engine.about(photo)
-            view.create_text(self.px(x), self.px(y - 40), text=a.get("name", "Your own photo"), font=self.font(36, self.serif), fill=CREAM, anchor="sw", tags="name")
-            view.create_text(self.px(x + 1), self.px(y - 18), text=f"{a['kind']}  ·  {a['by']}" if a and a["by"] != "Unknown" else a.get("kind", "From your photos"),
-                             font=self.font(13), fill=CREAM, anchor="sw", tags="name")
-            name_colour()
         for i, (pic, words, cmd) in enumerate(buttons):
             w = first if i == 0 else r
             self.spot(view, x, y, w, r, pic, words, cmd, gold=i == 0)
