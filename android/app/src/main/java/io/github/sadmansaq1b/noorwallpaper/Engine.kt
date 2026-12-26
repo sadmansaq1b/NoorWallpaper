@@ -49,11 +49,15 @@ object Engine {
         var hadithGrade by flag("hadith_grade")
         /** The photo cooler at dawn, warmer at sunset and darker at night. */
         var light by flag("light_follows_day")
-        /** Which photos to use: "both", "mine" or "noor". */
+        /** Which photos to use: "both", "mine", "noor", "favourites" or one kind, such as "kind:sea". */
         private var source by text("photos")
         var photos: String
             get() = source ?: "both"
             set(v) { source = v }
+        /** Photos with a heart, the newest last. */
+        var favourites: List<String>
+            get() = strings(list("favourites"))
+            set(v) { put("favourites", JSONArray(v)) }
         /** Off until the first wallpaper is set, so opening the app changes nothing. */
         var daily by flag("daily")
 
@@ -107,19 +111,23 @@ object Engine {
     }
 
     internal fun choosePhoto(ctx: Context, st: State): String {
-        fun inFolder(dir: String) = ctx.assets.list(if (dir.isEmpty()) "backgrounds" else "backgrounds/$dir")!!
-            .filter { it.endsWith(".jpg") }.sorted().map { if (dir.isEmpty()) it else "$dir/$it" }
         val want = turn(st)
         st.bg?.let { if (st.bgFor == want && Photos.exists(ctx, it)) return it }
-        val noor = st.mood?.let(::inFolder)?.ifEmpty { null } ?: inFolder("")
+        fun forMood(all: List<String>) = all.filter { st.mood != null && Photos.moodOf(it) == st.mood }.ifEmpty { all }
+        val noor = forMood(Photos.shown(ctx, "noor", emptyList()))
         val mine = Photos.forMood(ctx, st.mood)
-        val files = when (st.photos) { "noor" -> noor; "mine" -> mine.ifEmpty { noor }; else -> noor + mine }
+        val files = when (st.photos) {
+            "noor" -> noor
+            "mine" -> mine.ifEmpty { noor }
+            "both" -> noor + mine
+            else -> forMood(Photos.shown(ctx, st.photos, st.favourites)).ifEmpty { noor + mine }  // favourites, or one kind
+        }
         val recent = strings(st.list("recent_bg"))
         val used = recent.filter { it in files }.takeLast(files.size * 2 / 3)
         val pick = PyRandom("bg|$want").choice(files.filter { it !in used })
         st.bg = pick
         st.bgFor = want
-        st.put("recent_bg", JSONArray((recent.filter { it != pick } + pick).takeLast(200)))
+        st.put("recent_bg", JSONArray((recent.filter { it != pick } + pick).takeLast(400)))
         return pick
     }
 

@@ -110,6 +110,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     version = re.search(r'^VERSION = "(.+?)"', (ROOT / "engine.py").read_text(encoding="utf-8"), re.M)[1]
     if not args.installer_only:
+        run(sys.executable, ROOT / "tools" / "pack_photos.py")
         run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--log-level", "WARN", "--distpath", work / "app",
             "--workpath", work / "pyinstaller", PACKAGING / "noor.spec")
     build = {"win32": windows, "darwin": mac}.get(sys.platform, linux)

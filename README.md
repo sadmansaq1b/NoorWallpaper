@@ -4,7 +4,8 @@
 
 **A reminder on your screen, and nothing running behind it that you would notice.**
 
-Every day, a new wallpaper with one short ayah or hadith, in Arabic with English or Bangla (বাংলা).
+Every day, a new wallpaper in Arabic with English or Bangla (বাংলা): a short ayah and a hadith on
+computers, one of the two on phones.
 The picks follow the Hijri date and your mood. For Windows, macOS, Linux and Android.
 
 Noor is a still picture, not a live wallpaper: no video, no animation, no 3D engine and no browser inside.
@@ -36,14 +37,15 @@ Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qa
 - The text is light on dark photos and dark on bright ones. Noor measures the photo behind the words and
   picks the colour that lets the photo stay closest to how it was taken
 - In Bangla there are 839 of these texts: 633 passages and 206 ahadith, from published translations, word for word
-- Next prayer time and days to Ramadan in the widget on Windows and Android, worked out on your own device
+- Next prayer time, sehri and iftar, and days to Ramadan in the widget on Windows and Android, worked out on your own device
 - Arabic is pulled from a verified Uthmani text by reference, never typed by hand
 - No tray icon, no sound
 
 ## Install
 Download the file for your system from the
 [latest release](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest). None of them need
-Python, and all come with 75 photos and a set of quiet wallpapers made for Noor.
+Python, and there is nothing more to download: over 500 photos and a set of quiet wallpapers made for Noor are
+inside. The Android app has about 200 of them, so it stays small.
 
 | System | File |
 |---|---|
@@ -77,9 +79,10 @@ to set your first wallpaper. From then on a new one comes every day, soon after 
 use the phone. Each day shows one short text, an ayah one day and a hadith the next, with the translation in
 large letters and the Arabic smaller above it, on the lock screen, with the photo alone behind your icons. Under Settings you can choose only ayat, only hadith or
 both together, allow long texts, and set the Hijri date. Your own
-photos go in under Photos: the app keeps a copy, and can use only yours, only its own, or both. Under Widget
-is a home screen widget with the time, the date, the Hijri date, the next prayer, the days to Ramadan and the
-weather, each of which you can turn on or off. The internet is only used to find your city and, with Weather on,
+photos go in under Photos: the app keeps a copy, and can use only yours, only its own, your favourites or one
+category. Under Widget
+is a home screen widget with the time, the date, the Hijri date, the next prayer, sehri and iftar, the days to
+Ramadan and the weather, each of which you can turn on or off. The internet is only used to find your city and, with Weather on,
 for its weather about once an hour, both from [Open-Meteo.com](https://open-meteo.com). If
 wallpapers stop changing, turn off battery saving for Noor al-Qalb in the phone's settings: some brands
 stop apps in the background.
@@ -109,13 +112,16 @@ photos and settings. Or without opening the window:
 - **Today:** click a mood, or **Shuffle** for another text. **New photo** changes only the photo. **Copy text**
   copies the words with their reference, **Save image** keeps the wallpaper in the `saved` folder, and
   **Read more** opens the text on its source site, with explanation. The mood clears each morning
-- **Photos:** add your own backgrounds, keep one for a certain mood, or use only yours or only Noor's
-- **Widget** (Windows): the time, the date, the Hijri date, the next prayer, the days to Ramadan and the weather
+- **Photos:** look through all of them or one category: mosques, sky, sea, lakes, mountains, forest, desert, fields,
+  flowers, paths, mist or night. Click the heart on a photo to keep it in your favourites. **Use these every day** takes
+  your daily wallpaper from what is listed, such as only your favourites or only the sea. Add your own photos here too,
+  and keep one for a certain mood
+- **Widget** (Windows): the time, the date, the Hijri date, the next prayer, sehri and iftar, the days to Ramadan and the weather
   on your desktop, behind your windows. Turn each part on or off, choose its look, and drag it where you like.
   The internet is only used to find your city and, with Weather on, for its weather about once an hour, both from
   [Open-Meteo.com](https://open-meteo.com). The widget adds about 20 MB of RAM while it is on
-- **Settings:** each day shows one short text in large letters, an ayah one day and a hadith the next. You can
-  choose only ayat, only hadith or both together, allow long texts, move the text to the other side, and set
+- **Settings:** each day shows a short ayah and a hadith. You can choose only ayat, only hadith or one of them each
+  day by turns, allow long texts, move the text to the other side, and set
   today's Hijri date. **Language** changes the wallpaper to Bangla; the window itself stays in English.
   **Light follows the day** makes the photo cooler at dawn, warmer at sunset and darker at night
 
@@ -123,6 +129,10 @@ photos and settings. Or without opening the window:
 Noor works them out from the position of your city. Choose how Fajr and Isha are found (Karachi, Muslim World
 League, Umm al-Qura, ISNA or Egypt) and whether Asr is Hanafi or standard. They can differ from your mosque's
 timetable by a few minutes, and many timetables add a margin for safety, so follow your mosque where they differ.
+
+**Sehri and iftar** can show in Ramadan only, from the night before it to the last iftar, or every day for other fasts.
+They are off until you turn them on. For safety sehri ends 3 minutes before Fajr begins, and iftar is 3 minutes after
+sunset. Follow your local timetable where it differs.
 
 ## Your own backgrounds
 The `backgrounds` folder, `config.json` and `saved` are in your Noor al-Qalb folder:
@@ -143,7 +153,7 @@ For photos that match a mood, put them in a subfolder with the mood's name, for 
 `backgrounds\anxious`.
 
 The repo has Noor's own wallpapers but no photos. From source, double-click **`get_backgrounds.bat`** to download
-75 public-domain photos, most of them sorted by mood, from Wikimedia Commons (about 45 MB) and
+over 500 public-domain photos, sorted by mood, from Wikimedia Commons (about 300 MB) and
 18 mosque photos from Pexels (about 11 MB). It opens one Unsplash photo in your browser so you can save it by hand.
 Credits are in [backgrounds/README.md](backgrounds/README.md).
 
@@ -152,13 +162,14 @@ Most of these are in the window under Settings.
 
 | key | default | meaning |
 |---|---|---|
-| `show` | `"turns"` | `"turns"` is an ayah one day and a hadith the next. Or `"ayah"`, `"hadith"`, `"both"` |
+| `show` | `"both"` | An ayah and a hadith. `"turns"` is an ayah one day and a hadith the next. Or `"ayah"`, `"hadith"` |
 | `language` | `"en"` | `"bn"` for Bangla. Only texts with a published Bangla translation are shown |
 | `hadith_arabic` | `true` | Show the Arabic of a hadith that is alone on the wallpaper |
 | `hadith_grade` | `false` | Show how authentic a hadith is, such as sahih, below its reference |
 | `light_follows_day` | `false` | Cooler at dawn, warmer at sunset, darker at night |
 | `long_texts` | `false` | `true` also uses the long texts, in smaller letters |
-| `photos` | `"both"` | `"mine"` uses only your photos, `"noor"` only the ones it came with |
+| `photos` | `"both"` | `"mine"` uses only your photos, `"noor"` only the ones it came with, `"favourites"` the ones with a heart, and `"kind:sea"` one category |
+| `favourites` | `[]` | The photos with a heart |
 | `hijri_offset` | `-1` | Days added to the Umm al-Qura date. `-1` matches Bangladesh moon sighting. Use `0` for Saudi dates. |
 | `text_side` | `"right"` | `"right"` or `"left"` |
 | `backgrounds_dir` | `"backgrounds"` | Folder with your photos |

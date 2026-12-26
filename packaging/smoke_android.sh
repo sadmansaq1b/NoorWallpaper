@@ -58,7 +58,12 @@ adb push -q "$(find "$shots/samples" -name home.jpg | head -1)" /sdcard/Pictures
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/noor-test.jpg >/dev/null
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
 adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 2
-tap "Photos"; sleep 1; shot 10-photos-empty
+tap "Photos"; sleep 3; shot 10-photos
+tap "Add to favourites"; until_state '"favourites":\["' && ok "a heart keeps a photo" || fail "favourites: $(state)"
+tap "Favourites"; sleep 2; shot 10-photos-favourites
+tap "All"; sleep 1
+for _ in 1 2 3; do adb shell input swipe 500 1800 500 400 200; done; sleep 2; shot 10-photos-further
+tap "Today"; sleep 1; tap "Photos"; sleep 2
 tap "Add photos"; sleep 5; shot 11-picker
 try_tap "noor-test.jpg" || try_tap "(Photo|Media) taken on.*" || fail "no photo in the picker"
 sleep 2; shot 12-picked
@@ -78,6 +83,7 @@ tap "Search"; sleep 6; shot 17-cities
 tap "Dhaka, .*Bangladesh"; sleep 6
 look | grep -q 'name="now"' && ok "weather for a chosen city" || fail "weather: $(look)"
 tap "Next prayer"; sleep 1; look | grep -q 'name="prayer" value="true"' && ok "the next prayer" || fail "prayer: $(look)"
+tap "Sehri and iftar"; sleep 1; tap "Every day"; sleep 1; look | grep -q '"fasting">always' && ok "sehri and iftar" || fail "fasting: $(look)"
 tap "Days to Ramadan"; sleep 1; shot 17-prayer
 adb shell input swipe 500 1800 500 300 300; sleep 1; adb shell input swipe 500 1800 500 300 300; sleep 2; shot 17-widget-options
 tap "Gold"; tap "Clear"; sleep 1; look | grep -q '"colour">gold' && ok "its look can be changed" || fail "look: $(look)"

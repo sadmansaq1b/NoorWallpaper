@@ -4,7 +4,7 @@
     python tools/build_android_assets.py
     cd android && gradle assembleDebug        (or open the android folder in Android Studio)
 
-Photos are cropped to the middle, as wide as a tablet needs, which halves the size of the app.
+Only the photos marked "phone" in sources/photos.json, cropped to the middle, so the app stays small.
 Also writes the picks this version of wallpaper_core.py makes, for the app's SelfTest to compare.
 """
 import datetime as dt
@@ -13,34 +13,29 @@ import shutil
 import sys
 from pathlib import Path
 
-from PIL import Image
-
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import wallpaper_core as core  # noqa: E402
+from pack_photos import listed, name_of, pack_all  # noqa: E402
 from engine import MOODS  # noqa: E402
 
 SRC = ROOT / "android" / "app" / "src"
 
 
-def photos(out: Path) -> int:
-    total = 0
-    for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8")):
-        name = Path("" if p["mood"] == "general" else p["mood"]) / p["file"]
-        im = Image.open(ROOT / "backgrounds" / name)
-        w = min(im.width, round(im.height * 0.8))
-        left = (im.width - w) // 2
-        dest = out / name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        im.convert("RGB").crop((left, 0, left + w, im.height)).save(dest, quality=88, optimize=True)
-        total += dest.stat().st_size
+def photos(out: Path) -> tuple[int, dict]:
+    """Copy the photos. Returns their size, and the kind, photographer and page of each."""
+    chosen = [p for p in listed() if p.get("phone")]
+    total = pack_all(chosen, out, tall=True, most=170_000)
+    about = {name_of(p).with_suffix(".webp").as_posix(): [p["kind"], p["by"], p["title"]] for p in chosen}
     own = ROOT / "wallpapers" / "phone"  # Noor's own, already tall
+    kinds = json.loads((ROOT / "wallpapers" / "kinds.json").read_text(encoding="utf-8"))
     for p in own.rglob("*.jpg"):
-        dest = out / p.relative_to(own)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(p, dest)
+        name = p.relative_to(own)
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(p, out / name)
+        about[name.as_posix()] = [kinds[p.stem], "Noor", ""]
         total += p.stat().st_size
-    return total
+    return total, about
 
 
 def golden() -> list[dict]:
@@ -82,6 +77,7 @@ def prayers() -> list[dict]:
         cases.append({"day": day.isoformat(), "now": stamp(now), "lat": lat, "lon": lon, "method": method, "hanafi": hanafi,
                       "want": "|".join([",".join(map(stamp, t.values())) if t else "none",
                                         pair(prayer.next_prayer(now, lat, lon, method, hanafi)),
+                                        *(" ".join(map(stamp, prayer.fasting(now, lat, lon, method, o) or ())) or "none" for o in (None, -1)),
                                         pair(prayer.light(now, {"lat": lat, "lon": lon})), pair(prayer.light(now, None)),
                                         prayer.ramadan(day, -1)])})
     return cases
@@ -96,13 +92,14 @@ def main():
         shutil.copyfile(ROOT / f, out / f)
     for f in (ROOT / "fonts").iterdir():  # with their licences
         shutil.copyfile(f, out / "fonts" / f.name)
-    size = photos(out / "backgrounds")
+    size, about = photos(out / "backgrounds")
+    (out / "photos.json").write_text(json.dumps(about, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     test = SRC / "androidTest" / "assets"
     test.mkdir(parents=True, exist_ok=True)
     cases = golden()
     (test / "golden.jsonl").write_text("\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in cases), encoding="utf-8")
     (test / "prayers.json").write_text(json.dumps(prayers()), encoding="utf-8")
-    print(f"photos {size / 1e6:.0f} MB, {len(cases)} test cases, {(test / 'golden.jsonl').stat().st_size / 1e6:.0f} MB")
+    print(f"{len(about)} photos, {size / 1e6:.0f} MB, {len(cases)} test cases, {(test / 'golden.jsonl').stat().st_size / 1e6:.0f} MB")
 
 
 if __name__ == "__main__":

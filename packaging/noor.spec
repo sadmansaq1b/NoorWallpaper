@@ -15,11 +15,12 @@ datas += [(str(ROOT / "fonts"), "fonts"), (str(ROOT / "packaging" / "noor.png"),
 # Only the public-domain photos listed in sources/photos.json. Anything else in backgrounds/
 # (the Pexels and Unsplash photos, your own) must not be redistributed.
 for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8")):
-    folder = "backgrounds" if p["mood"] == "general" else f"backgrounds/{p['mood']}"
-    src = ROOT / folder / p["file"]
+    folder = "" if p["mood"] == "general" else p["mood"]
+    src = (ROOT / "build" / "photos" / folder / p["file"]).with_suffix(".webp")
     if not src.exists():
-        raise SystemExit(f"missing {src}: run python get_backgrounds.py --moods")
-    datas.append((str(src), folder))
+        raise SystemExit(f"missing {src}: run python tools/pack_photos.py")
+    datas.append((str(src), f"backgrounds/{folder}".rstrip("/")))
+datas += [(str(ROOT / "sources" / "photos.json"), "sources"), (str(ROOT / "wallpapers" / "kinds.json"), "wallpapers")]
 # Noor's own wallpapers, which are in the repo
 own = ROOT / "wallpapers" / "desktop"
 for src in own.rglob("*.jpg"):

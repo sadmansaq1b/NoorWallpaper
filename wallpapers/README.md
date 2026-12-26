@@ -7,4 +7,4 @@ public-domain photos in [`backgrounds`](../backgrounds/README.md).
 - `desktop/` is wide (16:9), for Windows, macOS and Linux
 
 A subfolder named after a mood is for that mood. Pictures directly in `phone/` or `desktop/` are for
-days without one.
+days without one. `kinds.json` says which category each one is in.

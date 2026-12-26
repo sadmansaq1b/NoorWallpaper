@@ -24,6 +24,30 @@ object Photos {
     const val MOST = 200
     private const val MINE = "my:"
 
+    val KINDS = linkedMapOf("mosques" to "Mosques", "sky" to "Sky", "sea" to "Sea", "lakes" to "Lakes", "mountains" to "Mountains",
+        "forest" to "Forest", "desert" to "Desert", "fields" to "Fields", "flowers" to "Flowers", "paths" to "Paths", "mist" to "Mist",
+        "night" to "Night")
+
+    /** kind, photographer and page of one of the app's photos. */
+    class About(val kind: String, val by: String, val title: String)
+
+    private var known: Map<String, About>? = null
+
+    /** The app's own photos, such as "sad/dawn.jpg", from the list that tools/build_android_assets.py writes. */
+    @Synchronized
+    fun noor(ctx: Context): Map<String, About> = known ?: org.json.JSONObject(ctx.assets.open("photos.json").bufferedReader().use { it.readText() })
+        .let { o -> o.keys().asSequence().sorted().associateWith { k -> o.getJSONArray(k).let { About(it.getString(0), it.getString(1), it.getString(2)) } } }
+        .also { known = it }
+
+    /** What the app lists: "both" for all of them, "mine", "noor", "favourites" or one kind, such as "kind:sea". */
+    fun shown(ctx: Context, which: String, favourites: List<String>): List<String> = when {
+        which == "favourites" -> favourites.reversed().filter { exists(ctx, it) }
+        which == "mine" -> list(ctx)
+        which == "noor" -> noor(ctx).keys.toList()
+        which.startsWith("kind:") -> noor(ctx).filter { "kind:${it.value.kind}" == which }.keys.toList()
+        else -> list(ctx) + noor(ctx).keys
+    }
+
     private fun folder(ctx: Context) = File(ctx.filesDir, "photos")
     private fun file(ctx: Context, name: String) = File(folder(ctx), name.removePrefix(MINE))
 
@@ -32,12 +56,13 @@ object Photos {
         .flatMap { dir -> File(folder(ctx), dir).list().orEmpty().filter { it.endsWith(".jpg") }.map { "$MINE$dir/$it" } }
         .sortedByDescending { it.substringAfter('/') }
 
-    fun moodOf(name: String) = name.removePrefix(MINE).substringBefore('/').takeIf { it != ANY }
+    fun isMine(name: String) = name.startsWith(MINE)
+
+    fun moodOf(name: String) = name.removePrefix(MINE).substringBefore('/', ANY).takeIf { it != ANY }
 
     fun forMood(ctx: Context, mood: String?) = list(ctx).filter { moodOf(it) == null || moodOf(it) == mood }.sorted()
 
-    fun exists(ctx: Context, name: String) = if (name.startsWith(MINE)) file(ctx, name).exists()
-        else name.substringAfterLast('/') in ctx.assets.list("backgrounds/${name.substringBeforeLast('/', "")}".trimEnd('/')).orEmpty()
+    fun exists(ctx: Context, name: String) = if (isMine(name)) file(ctx, name).exists() else name in noor(ctx)
 
     fun open(ctx: Context, name: String): InputStream =
         if (name.startsWith(MINE)) file(ctx, name).inputStream() else ctx.assets.open("backgrounds/$name")

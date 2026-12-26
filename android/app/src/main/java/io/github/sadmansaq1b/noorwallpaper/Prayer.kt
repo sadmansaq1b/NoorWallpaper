@@ -82,6 +82,21 @@ object Prayer {
         return null
     }
 
+    /** Minutes kept at both ends of a fast, for hills, tall buildings and the far side of a city. */
+    private const val CARE = 3L
+
+    /** When sehri ends and when iftar is, for the fast that is on or comes next. With a Hijri offset, only if that day is in Ramadan. */
+    fun fasting(now: Instant, lat: Double, lon: Double, method: String, offset: Int?): Pair<Instant, Instant>? {
+        val today = now.atZone(ZoneOffset.UTC).toLocalDate()
+        for (n in -1L..2L) {
+            val day = today.plusDays(n)
+            val t = times(day, lat, lon, method) ?: continue
+            val iftar = t.getValue("Maghrib").plusSeconds(60 * CARE)
+            if (iftar > now) return if (offset == null || toHijri(day, offset).month == 9) t.getValue("Fajr").minusSeconds(60 * CARE) to iftar else null
+        }
+        return null
+    }
+
     /** "dawn", "day", "dusk" or "night", and until when. Without a city it goes by the clock. */
     fun light(now: Instant, city: Weather.City?, zone: ZoneId = ZoneId.systemDefault()): Pair<String, Instant> {
         val parts = ArrayList<Pair<Instant, String>>()

@@ -17,6 +17,7 @@ without changing the desktop.
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import json
 import logging
 import os
@@ -48,17 +49,18 @@ KEEP_FILES = 3
 HISTORY = 1500  # ids of ayat and ahadith already shown, so 1000+ entries come round before repeats
 
 SHOWS = ("turns", "ayah", "hadith", "both")  # turns: an ayah one day, a hadith the next
-SOURCES = ("both", "mine", "noor")
+SOURCES = ("both", "mine", "noor", "favourites")  # or one category, such as "kind:sea"
 LANGUAGES = ("en", "bn")
 MOST_PHOTOS = 200
 
 DEFAULT_CONFIG = {
-    "show": "turns",
+    "show": "both",
     "long_texts": False,
     "language": "en",
     "hadith_arabic": True,
     "hadith_grade": False,
     "photos": "both",
+    "favourites": [],
     "hijri_offset": -1,
     "text_side": "right",
     "backgrounds_dir": "backgrounds",
@@ -70,7 +72,7 @@ DEFAULT_CONFIG = {
 }
 DEFAULT_WIDGET = {  # the time and weather on the desktop, see widget.py
     "on": False, "time": True, "date": True, "hijri": True, "weather": False, "fahrenheit": False,
-    "prayer": False, "ramadan": False, "method": "karachi", "hanafi": True,
+    "prayer": False, "fasting": "off", "ramadan": False, "method": "karachi", "hanafi": True,
     "back": "glass", "colour": "cream", "size": "m", "city": None, "place": None,
 }
 if not desktop.HAS_INSTALLER:
@@ -114,14 +116,21 @@ def load_config() -> dict:
             for m in MOODS:
                 (HOME / "backgrounds" / m).mkdir(parents=True, exist_ok=True)
     cfg = dict(DEFAULT_CONFIG)
-    cfg.update(_read_json(CONFIG_PATH, {}))
+    saved = _read_json(CONFIG_PATH, {})
+    if saved.get("show") == "turns" and "favourites" not in saved:
+        # 1.2 wrote this by itself. Computers show an ayah and a hadith again; By turns is still in Settings
+        saved.update(show="both", favourites=[])
+        _write_json(CONFIG_PATH, saved)
+    cfg.update(saved)
     if cfg["show"] not in SHOWS:
-        cfg["show"] = "turns"
-    if cfg["photos"] not in SOURCES:
+        cfg["show"] = "both"
+    if cfg["photos"] not in SOURCES and str(cfg["photos"])[5:] not in KINDS:
         cfg["photos"] = "both"
     if cfg["language"] not in LANGUAGES:
         cfg["language"] = "en"
     cfg["widget"] = {**DEFAULT_WIDGET, **(cfg.get("widget") or {})}
+    if cfg["widget"]["fasting"] not in ("off", "ramadan", "always"):
+        cfg["widget"]["fasting"] = "off"
     return cfg
 
 
@@ -163,6 +172,22 @@ def backgrounds_dir(cfg) -> Path:
     return d if d.is_absolute() else HOME / d
 
 
+KINDS = {"mosques": "Mosques", "sky": "Sky", "sea": "Sea", "lakes": "Lakes", "mountains": "Mountains", "forest": "Forest",
+         "desert": "Desert", "fields": "Fields", "flowers": "Flowers", "paths": "Paths", "mist": "Mist", "night": "Night"}
+
+
+@functools.cache
+def catalog() -> dict[str, dict]:
+    """What is known about Noor's photos, by file name without its ending: kind, by, title."""
+    out = {Path(p["file"]).stem: p for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8"))}
+    own = json.loads((ROOT / "wallpapers" / "kinds.json").read_text(encoding="utf-8"))
+    return out | {name: {"kind": kind, "by": "Noor"} for name, kind in own.items()}
+
+
+def kind_of(p: Path) -> str | None:
+    return catalog().get(p.stem, {}).get("kind")
+
+
 def background_roots(cfg) -> list[Path]:
     """The user's folder, plus the photos and wallpapers that come with Noor."""
     return [backgrounds_dir(cfg), ROOT / "backgrounds" if FROZEN else ROOT / "wallpapers" / "desktop"]
@@ -189,19 +214,47 @@ def my_photos(cfg) -> list[Path]:
     return sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)
 
 
-def list_backgrounds(cfg, mood: str | None = None) -> list[Path]:
-    """Noor's photos: backgrounds/<mood>/ when that mood has photos, else the ones directly in
-    backgrounds/, else whatever is in any mood folder. With them the user's own: those for any
-    mood and those for this one."""
-    roots = background_roots(cfg)
-    mood = mood if cfg["photo_follows_mood"] else None
+def noor_photos(cfg) -> list[Path]:
+    """Every photo that comes with Noor."""
+    return [p for d in background_roots(cfg) for sub in ("", *MOODS) for p in _images(d / sub) if not _own(cfg, p)]
 
-    def noors(sub):
-        return [p for d in roots for p in _images(d / sub) if not _own(cfg, p)]
-    noor = (noors(mood) if mood else []) or noors("") or [p for m in MOODS for p in noors(m)]
+
+def favourites(cfg) -> list[Path]:
+    """The photos with a heart, newest first."""
+    return [p for n in reversed(cfg["favourites"]) if (p := find_photo(cfg, n))]
+
+
+def photos_in(cfg, which: str) -> list[Path]:
+    """What the window lists: "both" for all of them, "mine", "noor", "favourites" or "kind:sea"."""
+    if which == "favourites":
+        return favourites(cfg)
+    if which == "mine":
+        return my_photos(cfg)
+    if which.startswith("kind:"):
+        return [p for p in noor_photos(cfg) if kind_of(p) == which[5:]]
+    return (my_photos(cfg) if which == "both" else []) + noor_photos(cfg)
+
+
+def set_favourite(cfg, p: Path, on: bool) -> dict:
+    name = _name(cfg, p)
+    return change_config(favourites=[n for n in cfg["favourites"] if n != name] + [name] * on)
+
+
+def list_backgrounds(cfg, mood: str | None = None) -> list[Path]:
+    """Noor's photos for this mood, or all of them without one, and with them the user's own: those
+    for any mood and those for this one. The photos setting narrows it to "mine", "noor", "favourites"
+    or one category, such as "kind:sea"; if that has none for the mood, the whole of it is used."""
+    mood = mood if cfg["photo_follows_mood"] else None
+    every = noor_photos(cfg)
+    noor = [p for p in every if mood_of(p) == mood] or every if mood else every
     all_mine = sorted(my_photos(cfg))
     mine = [p for p in all_mine if mood_of(p) in (None, mood)]
-    if cfg["photos"] == "noor":
+    which = cfg["photos"]
+    if which == "favourites" and (liked := favourites(cfg)):
+        return [p for p in liked if mood and mood_of(p) == mood] or liked
+    if which.startswith("kind:") and (same := [p for p in every if kind_of(p) == which[5:]]):
+        return [p for p in same if mood and mood_of(p) == mood] or same
+    if which == "noor":
         return noor or mine
     if cfg["photos"] == "mine":
         return mine or all_mine or noor
@@ -289,7 +342,7 @@ def choose_background(cfg, st, today: dt.date) -> Path | None:
     used = [n for n in recent if n in by_name][-(len(by_name) * 2 // 3):] if len(by_name) > 1 else []
     pick = random.Random(f"bg|{want}").choice([n for n in by_name if n not in used])
     st["bg"], st["bg_for"] = pick, want
-    st["recent_bg"] = ([n for n in recent if n != pick] + [pick])[-200:]
+    st["recent_bg"] = ([n for n in recent if n != pick] + [pick])[-400:]
     return by_name[pick]
 
 

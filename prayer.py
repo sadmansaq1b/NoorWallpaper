@@ -13,6 +13,7 @@ NAMES = ("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
 # angle of the sun below the horizon at Fajr and at Isha, or minutes after Maghrib for Isha
 METHODS = {"karachi": (18, 18, 0), "mwl": (18, 17, 0), "makkah": (18.5, 0, 90), "isna": (15, 15, 0), "egypt": (19.5, 17.5, 0)}
 METHOD_NAMES = {"karachi": "Karachi", "mwl": "World League", "makkah": "Makkah", "isna": "N. America", "egypt": "Egypt"}
+CARE = 3  # minutes kept at both ends of a fast, for hills, tall buildings and the far side of a city
 UTC = dt.timezone.utc
 
 
@@ -73,6 +74,19 @@ def next_prayer(now: dt.datetime, lat, lon, method="karachi", hanafi=True) -> tu
         for name, t in (times(today + dt.timedelta(days=n), lat, lon, method, hanafi) or {}).items():
             if name in NAMES and t > now:
                 return name, t
+    return None
+
+
+def fasting(now: dt.datetime, lat, lon, method="karachi", offset: int | None = None) -> tuple[dt.datetime, dt.datetime] | None:
+    """When sehri ends and when iftar is, for the fast that is on or comes next. With a Hijri offset,
+    only if that day is in Ramadan. Sehri ends CARE minutes before Fajr and iftar is as long after sunset."""
+    from wallpaper_core import to_hijri
+    today, care = now.astimezone(UTC).date(), dt.timedelta(minutes=CARE)
+    for n in (-1, 0, 1, 2):
+        day = today + dt.timedelta(days=n)
+        t = times(day, lat, lon, method)
+        if t and t["Maghrib"] + care > now:
+            return (t["Fajr"] - care, t["Maghrib"] + care) if offset is None or to_hijri(day, offset)[1] == 9 else None
     return None
 
 

@@ -7,6 +7,12 @@ on:
     tags: ["v*"]
     branches: ["installers/**"]
   workflow_dispatch:
+    inputs:
+      only:
+        description: Which computers to build for
+        type: choice
+        options: [all, windows]
+        default: all
 
 permissions:
   contents: read
@@ -45,11 +51,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {name: windows, os: windows-latest}
-          - {name: mac-apple-silicon, os: macos-15}
-          - {name: mac-intel, os: macos-15-intel}
-          - {name: linux, os: ubuntu-22.04}  # the oldest one, so the app also runs on older systems
+        # Linux on the oldest Ubuntu there is, so the app also runs on older systems
+        include: ${{ fromJSON(inputs.only == 'windows' && '[{"name":"windows","os":"windows-latest"}]' ||
+          '[{"name":"windows","os":"windows-latest"},{"name":"mac-apple-silicon","os":"macos-15"},{"name":"mac-intel","os":"macos-15-intel"},{"name":"linux","os":"ubuntu-22.04"}]') }}
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

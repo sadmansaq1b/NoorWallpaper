@@ -16,6 +16,8 @@ ICONS = {  # name: (line, centre and radius of the dot)
     "add": ("M12,5V19M5,12H12", (18.2, 12, 1.9)),
     "copy": ("M9,11.5A2.5,2.5 0,0 1,11.5 9H17.5A2.5,2.5 0,0 1,20 11.5V17.5A2.5,2.5 0,0 1,17.5 20H11.5"
              "A2.5,2.5 0,0 1,9 17.5ZM5,14.5A2,2 0,0 1,4 12.8V6.5A2.5,2.5 0,0 1,6.5 4H10", (14.2, 4.6, 1.9)),
+    "heart": ("M12,19.5C8,16.5 4,13.3 4,9.3C4,6.6 6,4.8 8.2,4.8C9.8,4.8 11.2,5.7 12,7.2C12.8,5.7 14.2,4.8 15.8,4.8"
+              "C18,4.8 20,6.6 20,9.3C20,13.3 16,16.5 12,19.5Z", None),
     "photos": ("M20,12.5V16.5A3.5,3.5 0,0 1,16.5 20H7.5A3.5,3.5 0,0 1,4 16.5V7.5A3.5,3.5 0,0 1,7.5 4H12"
                "M4.5,17L9.5,12L16,19.5", (17.5, 6.5, 1.9)),
     "read": ("M12,11C9.5,9 7,8.5 4,8.5V18.5C7,18.5 9.5,18.8 12,20.5C14.5,18.8 17,18.5 20,18.5V8.5"
@@ -103,8 +105,8 @@ def _lines(path):
     return out
 
 
-def icon(name: str, size: int, line=LINE, dot=GOLD) -> Image.Image:
-    """A square RGBA picture."""
+def icon(name: str, size: int, line=LINE, dot=GOLD, fill=False) -> Image.Image:
+    """A square RGBA picture. With fill its shape is filled in too."""
     path, spot = ICONS[name]
     over = 4
     k = size * over / 24
@@ -120,6 +122,8 @@ def icon(name: str, size: int, line=LINE, dot=GOLD) -> Image.Image:
         w = 1.7 * k
         for pts in _lines(path):
             pts = [(px * k, py * k) for px, py in pts]
+            if fill:
+                d.polygon(pts, fill=255)
             d.line(pts, fill=255, width=round(w))
             for px, py in pts:  # round ends and corners
                 d.ellipse([px - w / 2, py - w / 2, px + w / 2, py + w / 2], fill=255)

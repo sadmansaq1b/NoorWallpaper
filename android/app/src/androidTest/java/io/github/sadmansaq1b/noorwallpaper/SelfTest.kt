@@ -70,6 +70,8 @@ class SelfTest : Instrumentation() {
             val hanafi = c.getBoolean("hanafi")
             val got = listOf(Prayer.times(day, city.lat, city.lon, method, hanafi)?.values?.joinToString(",") ?: "none",
                 Prayer.next(now, city.lat, city.lon, method, hanafi)?.let { "${it.first} ${it.second}" } ?: "none",
+                Prayer.fasting(now, city.lat, city.lon, method, null)?.let { "${it.first} ${it.second}" } ?: "none",
+                Prayer.fasting(now, city.lat, city.lon, method, -1)?.let { "${it.first} ${it.second}" } ?: "none",
                 Prayer.light(now, city, java.time.ZoneOffset.UTC).let { "${it.first} ${it.second}" },
                 Prayer.light(now, null, java.time.ZoneOffset.UTC).let { "${it.first} ${it.second}" },
                 Prayer.ramadan(day, -1)).joinToString("|")
@@ -154,6 +156,14 @@ class SelfTest : Instrumentation() {
             check(days.map { pick("mine", "sad", it) }.toSet() == names.toSet()) { "sad" }
             check(pick("noor", "angry", 1) { Engine.usePhoto(this, names[1]) } == names[1]) { "use it now" }
             check("angry/" in pick("noor", "angry", 1))
+            // Noor's photos: a kind and a file for each, and favourites
+            val noor = Photos.noor(ctx)
+            check(noor.size >= 150 && noor.keys.all { n -> Photos.open(ctx, n).use { it.read() } > 0 }) { "${noor.size} photos" }
+            check(noor.values.all { it.kind in Photos.KINDS }) { "kinds" }
+            for (kind in Photos.KINDS.keys) check(noor[pick("kind:$kind", null, 3)]!!.kind == kind) { kind }
+            val liked = listOf(noor.keys.first(), names[0])
+            check(days.map { pick("favourites", null, it) { favourites = liked } }.toSet() == liked.toSet()) { "favourites" }
+            check(pick("favourites", null, 3).isNotEmpty()) { "no favourites yet" }
             Painter(ctx, 1080, 2400).paint(LocalDate.of(2026, 5, 1), toHijri(LocalDate.of(2026, 5, 1), -1),
                 Content.get(ctx).select(LocalDate.of(2026, 5, 1), toHijri(LocalDate.of(2026, 5, 1), -1), null, 0, emptyList()), names[0]).recycle()
             check(!runCatching { Photos.add(ctx, android.net.Uri.fromFile(File(ctx.filesDir, "nothing.jpg"))) }.isSuccess)
@@ -187,10 +197,10 @@ class SelfTest : Instrumentation() {
         try {
             look.city = Weather.City("Thiruvananthapuram", "", 1.0, 2.0)
             look.now = Weather.Now(-23.0, 99, true, System.currentTimeMillis())
-            for (size in listOf("s", "m", "l")) for (parts in 1..63) for ((w, h) in listOf(320 to 180, 250 to 110, 160 to 160, 110 to 50)) {
+            for (size in listOf("s", "m", "l")) for (parts in 1..127) for ((w, h) in listOf(320 to 180, 250 to 110, 160 to 160, 110 to 50)) {
                 look.size = size
                 look.time = parts and 1 > 0; look.date = parts and 2 > 0; look.hijri = parts and 4 > 0; look.weather = parts and 8 > 0
-                look.prayer = parts and 16 > 0; look.ramadan = parts and 32 > 0
+                look.prayer = parts and 16 > 0; look.ramadan = parts and 32 > 0; look.fasting = if (parts and 64 > 0) "always" else "off"
                 var wrong = ""
                 runOnMainSync {
                     val v = Widget.views(ctx, w, h).apply(ctx, android.widget.FrameLayout(ctx)) as android.view.ViewGroup
@@ -227,7 +237,7 @@ class SelfTest : Instrumentation() {
             b.recycle()
             n++
         }
-        fun photos(dir: String) = targetContext.assets.list("backgrounds/$dir".trimEnd('/'))!!.filter { it.endsWith(".jpg") }.sorted()
+        fun photos(dir: String) = Photos.noor(targetContext).keys.filter { it.substringBeforeLast('/', "") == dir }.map { it.substringAfterLast('/') }
         for (mood in MOODS.keys) {
             val files = photos(mood)
             draw(mood, short.select(day, hijri, mood, 0, emptyList()).only(if (n % 2 == 0) "ayah" else "hadith"), "$mood/${files[files.size / 2]}")

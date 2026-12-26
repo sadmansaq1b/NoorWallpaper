@@ -22,7 +22,7 @@ COLOURS = {"cream": (244, 240, 230), "gold": (227, 194, 124), "white": (255, 255
 SIZES = {"s": 0.78, "m": 1.0, "l": 1.3}
 LOCK_PATH = engine.DATA_DIR / "widget.lock"
 STOP_NAME = engine.DATA_DIR / "widget"  # its own "please stop" signal, apart from the engine's
-SHADOW = (0, 0, 0)
+SHADOW = (10, 16, 28)
 
 
 def shows_weather(look) -> bool:
@@ -33,6 +33,23 @@ def shows_prayer(look) -> bool:
     return bool(look["prayer"] and look["city"])
 
 
+def shows_fasting(look) -> bool:
+    return bool(look["fasting"] != "off" and look["city"])
+
+
+def clock(t: dt.datetime) -> str:
+    t = t.astimezone()
+    return f"{t:%H:%M}" if desktop.clock24() else f"{t:%I:%M %p}".lstrip("0")
+
+
+def fasting_line(look, now: dt.datetime, hijri_offset: int) -> tuple[str, str] | None:
+    """When sehri ends and when iftar is, on this computer's clock. In Ramadan only, unless it is on for every day."""
+    import prayer
+    found = prayer.fasting(now.astimezone(), look["city"]["lat"], look["city"]["lon"], look["method"],
+                           hijri_offset if look["fasting"] == "ramadan" else None)
+    return found and (clock(found[0]), clock(found[1]))
+
+
 def prayer_line(look, now: dt.datetime) -> tuple[str, str] | None:
     """The next prayer: its name, then its time on this computer's clock and how long until then."""
     import prayer
@@ -40,9 +57,8 @@ def prayer_line(look, now: dt.datetime) -> tuple[str, str] | None:
     found = prayer.next_prayer(now, look["city"]["lat"], look["city"]["lon"], look["method"], look["hanafi"])
     if not found:
         return None
-    at, left = found[1].astimezone(), int((found[1] - now).total_seconds() + 59) // 60
-    clock = f"{at:%H:%M}" if desktop.clock24() else f"{at:%I:%M %p}".lstrip("0")
-    return found[0], f"{clock}  ·  in " + (f"{left // 60} h {left % 60} min" if left >= 60 else f"{left} min")
+    left = int((found[1] - now).total_seconds() + 59) // 60
+    return found[0], f"{clock(found[1])}  ·  in " + (f"{left // 60} h {left % 60} min" if left >= 60 else f"{left} min")
 
 
 def draw(look: dict, now: dt.datetime, hijri_offset: int, weather: dict | None, k: float, waiting=True) -> Image.Image:
@@ -69,6 +85,10 @@ def draw(look: dict, now: dt.datetime, hijri_offset: int, weather: dict | None, 
         rows.append((30 * k, [text("  ·  ".join(dates), f_small, 225)]))
     if shows_prayer(look) and (line := prayer_line(look, now)):
         rows.append((36 * k, [text(line[0], f_temp), text("", f_small)[:4] + (10 * k,), text(line[1], f_small, 225)]))
+    if shows_fasting(look) and (ends := fasting_line(look, now, hijri_offset)):
+        gap = text("", f_small)[:4]
+        rows.append((36 * k, [text("Sehri", f_small, 225), gap + (8 * k,), text(ends[0], f_temp), gap + (22 * k,),
+                              text("Iftar", f_small, 225), gap + (8 * k,), text(ends[1], f_temp)]))
     if look["ramadan"]:
         from prayer import ramadan
         rows.append((30 * k, [text(ramadan(now.date(), hijri_offset), f_small, 225)]))
@@ -104,9 +124,9 @@ def draw(look: dict, now: dt.datetime, hijri_offset: int, weather: dict | None, 
                 pen.text((x, y + h / 2), thing, font=f, fill=(*strong, a), anchor="lm")
             x += w
         y += h
-    if look["back"] == "clear":  # a soft shadow keeps the letters readable on a bright photo
+    if look["back"] == "clear":  # a faint, wide shadow keeps the letters readable on a bright photo
         from PIL import ImageFilter
-        shade = over.getchannel("A").filter(ImageFilter.GaussianBlur(5 * k)).point(lambda v: min(150, int(v * 1.6)))
+        shade = over.getchannel("A").filter(ImageFilter.GaussianBlur(9 * k)).point(lambda v: min(56, v))
         dark = Image.new("RGBA", (W, H), (*SHADOW, 0))
         dark.putalpha(shade)
         out.alpha_composite(dark)

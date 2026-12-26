@@ -10,6 +10,7 @@ import tkinter as tk
 import webbrowser
 from pathlib import Path
 from tkinter import filedialog
+from urllib.parse import quote
 
 from PIL import Image, ImageDraw, ImageOps, ImageTk
 
@@ -80,6 +81,7 @@ class App:
         self.hide = None
         self.turn = 0  # goes up with every page, so late work for an old one is dropped
         self.weather_asked = None
+        self.view, self.place = "both", 0  # which photos are listed, and how far down
 
         side = tk.Frame(root, bg=SIDE, width=self.px(SIDE_W), height=H)
         side.pack(side="left", fill="y")
@@ -255,6 +257,17 @@ class App:
         except (OSError, AttributeError):  # none yet, or being written this moment
             pic.configure(image=self.shape(self.px(w), self.px(h), CARD, radius=18))
         pic.pack(side="left")
+        if photo := engine.find_photo(self.cfg, self.state.get("bg")):
+            size = self.px(44)
+            spot = tk.Canvas(pic, width=size, height=size, highlightthickness=0, bd=0, cursor="hand2")
+            spot.place(x=self.px(w) - size - self.px(8), y=self.px(8))
+            spot.create_image(self.px(8) + size - self.px(w), -self.px(8), image=pic.cget("image"), anchor="nw")
+
+            def paint():
+                spot.delete("heart")
+                spot.create_image(0, 0, image=self.heart(size, photo in engine.favourites(self.cfg)), anchor="nw", tags="heart")
+            paint()
+            spot.bind("<Button-1>", lambda e: self.busy or (self.like(photo), paint()))
         side = tk.Frame(top, bg=NIGHT)
         side.pack(side="right", fill="y")
         for i, (text, name, cmd) in enumerate((("Shuffle", "shuffle", self.shuffle), ("New photo", "photos", self.new_photo),
@@ -272,54 +285,140 @@ class App:
                                                          padx=(0 if i % 4 == 0 else self.px(10), 0), pady=(0, self.px(10)))
 
     def _photos(self, page):
-        self.title(page, "Your photos", "Add your own backgrounds. Noor keeps a copy, and your originals aren't changed.")
+        n = len(engine.noor_photos(self.cfg))
+        self.title(page, "Photos", f"{n} come with Noor. Add your own too: Noor keeps a copy, and your originals aren't changed.")
+        names = {"both": "All", "favourites": "Favourites", "mine": "My photos", "noor": "Noor's", **{f"kind:{k}": v for k, v in engine.KINDS.items()}}
+        chips = tk.Frame(page, bg=NIGHT)
+        chips.pack(anchor="w")
+        each = (INNER - 7 * 6) / 8
+        for i, (key, name) in enumerate(names.items()):
+            self.button(chips, name, lambda k=key: k == self.view or self.look_at(k), each, 30, on=key == self.view, size=12, radius=15
+                        ).grid(row=i // 8, column=i % 8, padx=(0 if i % 8 == 0 else self.px(6), 0), pady=(0, self.px(6)))
+        photos = engine.photos_in(self.cfg, self.view)
         row = tk.Frame(page, bg=NIGHT)
-        row.pack(fill="x")
-        self.button(row, "Add photos", self.add_photos, 160, 40, pic="add", on=True).pack(side="left")
-        self.segments(row, {"both": "Both", "mine": "My photos", "noor": "Noor's photos"}, self.cfg["photos"],
-                      self.choose_source, 390).pack(side="right")
-        self.label(row, "Use", 13, MUTED).pack(side="right", padx=self.px(12))
-        mine = engine.my_photos(self.cfg)
-        if not mine:
-            self.label(page, "You haven't added any photos yet.", 14, MUTED).pack(pady=(self.px(150), 0))
+        row.pack(fill="x", side="bottom", pady=(self.px(8), 0))
+        self.button(row, "Add photos", self.add_photos, 150, 38, pic="add").pack(side="left")
+        if self.cfg["photos"] == self.view:
+            self.label(row, "Your daily wallpaper comes from these", 13, GOLD).pack(side="right")
+        elif photos:
+            self.button(row, "Use these every day", lambda: self.choose_source(self.view), 190, 38, on=True).pack(side="right")
+        if not photos:
+            self.label(page, "Click the heart on a photo to keep it here." if self.view == "favourites" else
+                       "You haven't added any photos yet." if self.view == "mine" else "No photos here yet.",
+                       14, MUTED).pack(pady=(self.px(140), 0))
             return
-        self.label(page, "Click a photo to use it now, keep it for one mood, or remove it.", 13, MUTED).pack(side="bottom")
         view = tk.Canvas(page, bg=NIGHT, highlightthickness=0, bd=0)
-        view.pack(fill="both", expand=True, pady=(self.px(18), self.px(10)))
-        w, h, gap = (INNER - 36) / 4, 100, 12
-        W, H = self.px(w), self.px(h)
-        rows = (len(mine) + 3) // 4
-        view.configure(scrollregion=(0, 0, self.px(INNER), self.px(rows * (h + gap))))
+        view.pack(fill="both", expand=True, pady=(self.px(8), 0))
+        gap, w, h = 12, (INNER - 36) / 4, 100
+        W, H, step = self.px(w), self.px(h), self.px(h + gap)
+        rows = (len(photos) + 3) // 4
+        liked = set(engine.favourites(self.cfg))
+        view.configure(scrollregion=(0, 0, self.px(INNER), rows * step), yscrollincrement=self.px(40))
+        page.update_idletasks()
+        seen, turn, waiting = set(), self.turn, []
+        empty = self.shape(W, H, CARD, radius=14)
+        R = self.px(30)
 
-        def wheel(e):
-            if rows > 3:
-                view.yview_scroll(-1 if getattr(e, "delta", 0) > 0 or e.num == 4 else 1, "units")
-        view.configure(yscrollincrement=self.px(40))
-        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            view.bind(ev, wheel)
-        turn = self.turn
+        def heart(i, x, y):
+            view.delete(f"heart{i}")
+            if photos[i] in liked:
+                view.create_image(x + W - R, y, image=self.heart(R, True), anchor="nw", tags=(f"heart{i}", "heart"))
 
-        def one(i):  # a few milliseconds each, so the window opens at once with many photos too
-            if turn != self.turn or i >= len(mine):
-                return
-            p = mine[i]
-            x, y = self.px((i % 4) * (w + gap)), self.px((i // 4) * (h + gap))
+        def show(i):
+            p, x, y, tag = photos[i], self.px((i % 4) * (w + gap)), (i // 4) * step, f"photo{i}"
             try:
                 im = self.small(p, W, H)
             except Exception:  # not a picture after all, or gone
-                im = self.shape(W, H, CARD, radius=14)
-            tag = f"photo{i}"
-            view.create_image(x, y, image=im, anchor="nw", tags=tag)
-            if m := engine.mood_of(p):
-                view.create_image(x + self.px(8), y + H - self.px(8), anchor="sw", tags=tag,
+                im = empty
+            view.itemconfigure(tag, image=im)
+            if (m := engine.mood_of(p)) and p in own:
+                view.create_image(x + self.px(8), y + H - self.px(8), anchor="sw", tags=f"word{i}",
                                   image=self.shape(self.px(12 + 7.2 * len(LABELS[m])), self.px(22), NIGHT, behind=NIGHT, radius=0))
                 view.create_text(x + self.px(8 + 6 + 3.6 * len(LABELS[m])), y + H - self.px(19), text=LABELS[m], fill=TEXT,
-                                 font=self.font(11, self.bold), tags=tag)
-            view.tag_bind(tag, "<Button-1>", lambda e: self.busy or self.photo_menu(e, p))
-            view.tag_bind(tag, "<Enter>", lambda e: view.configure(cursor="hand2"))
-            view.tag_bind(tag, "<Leave>", lambda e: view.configure(cursor=""))
-            view.after(1, one, i + 1)
-        one(0)
+                                 font=self.font(11, self.bold), tags=f"word{i}")
+            heart(i, x, y)
+
+        def fill():  # only what is in sight and the rows next to it, a few milliseconds each
+            if turn != self.turn or not view.winfo_exists():
+                return
+            top = max(0, int(view.canvasy(0) // step) - 1)
+            todo = [i for i in range(top * 4, min(len(photos), (top + view.winfo_height() // step + 4) * 4)) if i not in seen]
+            if todo:
+                seen.add(todo[0])
+                show(todo[0])
+                waiting[:] = [view.after(1, fill)]
+            else:
+                waiting.clear()
+
+        def look():
+            self.place = view.yview()[0]
+            if not waiting:
+                fill()
+
+        def wheel(e):
+            if rows * step > view.winfo_height():
+                view.yview_scroll(-2 if getattr(e, "delta", 0) > 0 or e.num == 4 else 2, "units")
+                look()
+        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            view.bind(ev, wheel)
+        for key, by in (("<Prior>", -1), ("<Next>", 1)):
+            view.bind(key, lambda e, by=by: (view.yview_scroll(by, "pages"), look()))
+        view.focus_set()
+
+        def at(e):
+            """The photo under the mouse, and whether the mouse is on its heart."""
+            x, y = e.x, int(view.canvasy(e.y))
+            i = y // step * 4 + min(3, int(x / self.px(w + gap)))
+            x, y = x - self.px((i % 4) * (w + gap)), y % step
+            return (i, x > W - R and y < R) if 0 <= i < len(photos) and x < W and y < H else (None, False)
+
+        def move(e):
+            i, _ = at(e)
+            view.configure(cursor="" if i is None else "hand2")
+            view.delete("over")
+            if i is not None and photos[i] not in liked:
+                view.create_image(self.px((i % 4) * (w + gap)) + W - R, i // 4 * step, image=self.heart(R, False), anchor="nw", tags="over")
+
+        def click(e):
+            i, on_heart = at(e)
+            if i is None or self.busy:
+                return
+            if on_heart:
+                self.like(photos[i])
+                liked.symmetric_difference_update([photos[i]])
+                heart(i, self.px((i % 4) * (w + gap)), i // 4 * step)
+                move(e)
+            else:
+                self.photo_menu(e, photos[i], photos[i] in own)
+        own = set(engine.my_photos(self.cfg))
+        view.bind("<Motion>", move)
+        view.bind("<Leave>", lambda e: view.delete("over"))
+        view.bind("<Button-1>", click)
+        for i in range(len(photos)):
+            view.create_image(self.px((i % 4) * (w + gap)), (i // 4) * step, image=empty, anchor="nw", tags=f"photo{i}")
+        view.yview_moveto(self.place)
+        fill()
+
+    def look_at(self, which):
+        self.view, self.place = which, 0
+        self.again()
+
+    def heart(self, size, on):
+        """A heart to put on a photo, on a dark round spot."""
+        key = ("heart", size, on)
+        if key not in self.images:
+            im = Image.new("RGBA", (size * 4, size * 4))
+            ImageDraw.Draw(im).ellipse([size * .6, size * .6, size * 3.4, size * 3.4], fill=(10, 18, 32, 190))
+            im = im.resize((size, size), Image.BOX)
+            p = icon("heart", round(size * .46), (216, 182, 112) if on else (244, 240, 230), fill=on)
+            im.alpha_composite(p, ((size - p.width) // 2, (size - p.height) // 2))
+            self.images[key] = ImageTk.PhotoImage(im)
+        return self.images[key]
+
+    def like(self, p):
+        on = p not in engine.favourites(self.cfg)
+        self.cfg = engine.set_favourite(self.cfg, p, on)
+        self.say("Added to your favourites" if on else "Taken out of your favourites")
 
     def _widget(self, page):
         import weather
@@ -328,7 +427,7 @@ class App:
         self.title(page, "Time and prayer", "On your desktop, behind your windows. Drag it anywhere. Double-click it to open Noor.")
         top = tk.Frame(page, bg=NIGHT)
         top.pack(fill="x")
-        w, h = 430, 282
+        w, h = 430, 222
         now = weather.latest(look["city"]) if widget.shows_weather(look) else None
 
         def over(im):
@@ -348,11 +447,18 @@ class App:
         rows = self.card(top, INNER - w - 20, h)
         rows.pack(side="right")
 
+        def fast(when):
+            if when != "off" and not look["city"]:
+                return self.ask_city(fasting=when)
+            self.look(fasting=when)
+            if when == "ramadan" and not widget.fasting_line({**look, "fasting": when}, dt.datetime.now(), int(self.cfg["hijri_offset"])):
+                self.say("Sehri and iftar will show from the night before Ramadan")
+
         def flip(key):
             on = [k for k in ("time", "date", "hijri", "prayer", "ramadan", "weather")
                   if look[k] and (look["city"] or k not in ("prayer", "weather"))]
             if key in ("prayer", "weather") and not look["city"]:
-                return self.ask_city(key)
+                return self.ask_city(**{key: True})
             if on == [key]:
                 return self.say("Keep at least one of these on")
             self.look(**{key: key not in on})
@@ -363,44 +469,48 @@ class App:
                  ("Days to Ramadan", look["ramadan"], lambda: flip("ramadan")),
                  ("Weather", widget.shows_weather(look), lambda: flip("weather"))]
         for i, (name, on, cmd) in enumerate(items):
-            y = self.px(22 + i * 39.5)
+            y = self.px(21 + i * 30)
             self.label(rows, name, 14, TEXT, self.bold if i == 0 else None, CARD).place(x=self.px(18), y=y, anchor="w")
             self.switch(rows, on, cmd).place(x=self.px(INNER - w - 20 - 18), y=y, anchor="e")
             if i:
-                tk.Frame(rows, bg=LINE).place(x=self.px(18), y=y - self.px(19.75), height=1, width=self.px(INNER - w - 56))
+                tk.Frame(rows, bg=LINE).place(x=self.px(18), y=y - self.px(15), height=1, width=self.px(INNER - w - 56))
 
         box = tk.Frame(page, bg=NIGHT)
         box.pack(fill="x", pady=(self.px(16), 0))
         col = (INNER - 20) / 2
 
-        def pick(row, column, name, key, options):
+        def pick(row, column, name, key, options, done=None):
             f = tk.Frame(box, bg=NIGHT)
-            f.grid(row=row, column=column, sticky="w", padx=(0, self.px(20) if column == 0 else 0), pady=(0, self.px(12)))
-            self.label(f, name, 13, MUTED).pack(anchor="w", pady=(0, self.px(6)))
-            self.segments(f, options, look[key], lambda v: self.look(**{key: v}), col).pack()
+            f.grid(row=row, column=column, sticky="w", padx=(0, self.px(20) if column == 0 else 0), pady=(0, self.px(9)))
+            self.label(f, name, 13, MUTED).pack(anchor="w", pady=(0, self.px(5)))
+            self.segments(f, options, look[key], done or (lambda v: self.look(**{key: v})), col).pack()
         pick(0, 0, "Back", "back", {"clear": "Clear", "glass": "Glass", "solid": "Solid"})
         pick(0, 1, "Text", "colour", {"cream": "Cream", "gold": "Gold", "white": "White"})
         pick(1, 0, "Size", "size", {"s": "Small", "m": "Medium", "l": "Large"})
-        if widget.shows_weather(look) or widget.shows_prayer(look):
+        pick(2, 0, "Sehri and iftar", "fasting", {"off": "Off", "ramadan": "In Ramadan", "always": "Every day"}, fast)
+        prayers = widget.shows_prayer(look) or widget.shows_fasting(look)
+        if widget.shows_prayer(look):
+            pick(2, 1, "Asr", "hanafi", {True: "Hanafi", False: "Standard"})
+        if widget.shows_weather(look) or prayers:
             f = tk.Frame(box, bg=NIGHT)
-            f.grid(row=1, column=1, sticky="w", pady=(0, self.px(12)))
+            f.grid(row=1, column=1, sticky="w", pady=(0, self.px(9)))
             degrees = widget.shows_weather(look)
-            self.label(f, "City and degrees" if degrees else "City", 13, MUTED).pack(anchor="w", pady=(0, self.px(6)))
+            self.label(f, "City and degrees" if degrees else "City", 13, MUTED).pack(anchor="w", pady=(0, self.px(5)))
             line = tk.Frame(f, bg=NIGHT)
             line.pack()
             name = look["city"]["name"]
             self.button(line, name if len(name) < 24 else name[:22] + "…", self.ask_city, col - (126 if degrees else 0), 34, size=13, radius=10).pack(side="left")
             if degrees:
                 self.segments(line, {False: "°C", True: "°F"}, look["fahrenheit"], lambda v: self.look(fahrenheit=v), 120).pack(side="left", padx=(self.px(6), 0))
-        if widget.shows_prayer(look):
+        if prayers:
             from prayer import METHOD_NAMES
             f = tk.Frame(page, bg=NIGHT)
             f.pack(fill="x", pady=(0, self.px(12)))
-            self.label(f, "Asr (Hanafi or standard) and the way Fajr and Isha are worked out", 13, MUTED).pack(anchor="w", pady=(0, self.px(6)))
-            self.segments(f, {True: "Hanafi", False: "Standard"}, look["hanafi"], lambda v: self.look(hanafi=v), 180).pack(side="left")
-            self.segments(f, METHOD_NAMES, look["method"], lambda v: self.look(method=v), INNER - 200).pack(side="right")
-        credit = self.label(page, "Prayer times are worked out on this computer and can differ from your mosque's by a few minutes.\n"
-                            "The internet is only used to find your city and, with Weather on, for its weather once an hour, from Open-Meteo.com.", 11, MUTED, justify="left", cursor="hand2")
+            self.label(f, "Fajr and Isha as in", 13, MUTED).pack(anchor="w", pady=(0, self.px(6)))
+            self.segments(f, METHOD_NAMES, look["method"], lambda v: self.look(method=v), INNER).pack(anchor="w")
+        credit = self.label(page, "Times are worked out on this computer and can differ from your local timetable, so follow that. For care, sehri ends 3 minutes\n"
+                            "before Fajr and iftar is 3 minutes after sunset. "
+                            "The internet is only used for your city and its weather, from Open-Meteo.com.", 11, MUTED, justify="left", cursor="hand2")
         credit.pack(anchor="w")
         credit.bind("<Button-1>", lambda e: webbrowser.open(weather.SITE))
         if widget.shows_weather(look) and now is None and self.weather_asked != "failed":
@@ -416,8 +526,8 @@ class App:
             return f"{d} {core.HIJRI_MONTHS[m - 1]}"
         offsets = sorted({-2, -1, 0, 1} | {int(cfg["hijri_offset"])})
         rows = [
-            ("Each day", "By turns: an ayah one day, a hadith the next",
-             ("show", {"turns": "By turns", "ayah": "Ayah", "hadith": "Hadith", "both": "Both"})),
+            ("Each day", "Both, or an ayah one day and a hadith the next",
+             ("show", {"both": "Both", "turns": "By turns", "ayah": "Ayah", "hadith": "Hadith"})),
             ("Language", "The published translations, with the Arabic as always",
              ("language", {"en": "English", "bn": "বাংলা"})),
             ("Arabic for hadith", "When a hadith is alone on the wallpaper", ("hadith_arabic", None)),
@@ -588,8 +698,6 @@ class App:
 
     # photos
     def choose_source(self, which):
-        if which == "mine" and not engine.my_photos(self.cfg):
-            return self.say("Add a photo first")
         st = engine.load_state(self.cfg)
         st["bg_for"] = None
         engine.save_state(st)
@@ -628,7 +736,7 @@ class App:
                 self.say((f"Added {added}, but not all: " if added else "Couldn't add it: ") + error, ok=False)
         self.work(job, done)
 
-    def photo_menu(self, event, p):
+    def photo_menu(self, event, p, own):
         look = dict(tearoff=0, bg=CARD, fg=TEXT, activebackground=GOLD, activeforeground=NIGHT, bd=0, relief="flat",
                     selectcolor=GOLD, font=self.font(13))
         menu, moods = tk.Menu(self.root, **look), tk.Menu(self.root, **look)
@@ -636,8 +744,16 @@ class App:
         for key, name in (("", "Any day and mood"), *LABELS.items()):
             moods.add_radiobutton(label=name, variable=now, value=key, command=lambda k=key: self.keep_for(p, k or None))
         menu.add_command(label="Use it now", command=lambda: self.use_photo(p))
-        menu.add_cascade(label="Show it for", menu=moods)
-        menu.add_command(label="Remove", command=lambda: self.remove_photo(p))
+        liked = p in engine.favourites(self.cfg)
+        menu.add_command(label="Take out of favourites" if liked else "Add to favourites", command=lambda: (self.like(p), self.again()))
+        if own:
+            menu.add_cascade(label="Show it for", menu=moods)
+            menu.add_command(label="Remove", command=lambda: self.remove_photo(p))
+        elif (about := engine.catalog().get(p.stem)) and about.get("title"):  # Noor's own have none
+            menu.add_separator()
+            page = "https://commons.wikimedia.org/wiki/File:" + quote(about["title"])
+            by = about["by"]
+            menu.add_command(label="Where it is from" if by == "Unknown" else f"Photo by {by}", command=lambda: webbrowser.open(page))
         menu.tk_popup(event.x_root, event.y_root)
 
     def use_photo(self, p):
@@ -648,7 +764,11 @@ class App:
 
     def keep_for(self, p, mood):
         try:
+            liked = p in engine.favourites(self.cfg)
             to = engine.move_photo(self.cfg, p, mood)
+            if liked:
+                engine.set_favourite(self.cfg, p, False)
+                self.cfg = engine.set_favourite(self.cfg, to, True)
         except (OSError, ValueError) as e:
             return self.say(f"Couldn't move it: {e}", ok=False)
         st = engine.load_state(self.cfg)
@@ -693,7 +813,7 @@ class App:
                 self.again()
         self.work(lambda: weather.refresh(city), done)
 
-    def ask_city(self, turn_on=None):
+    def ask_city(self, **then):
         """In place of the Widget page: a name to search for, then the places with that name."""
         import weather
         self.turn += 1
@@ -712,7 +832,7 @@ class App:
 
         def choose(c):
             self.weather_asked = None
-            self.look(city=c, **({turn_on: True} if turn_on else {}))
+            self.look(city=c, **then)
 
         def done(cities, error):
             if turn != self.turn:
