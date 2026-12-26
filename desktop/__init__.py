@@ -11,14 +11,15 @@ Each module has the same functions:
     trim_memory()
     open_folder(path)
     load_fonts(paths)          make font files visible to Tk in this process
-    style_window(root)
+    style_window(root, dark=True)
     set_autostart(on, command) start the engine at login
     uninstall(exe)             take the app away, or raise OSError with what to do instead
     clock24()                  does the clock count to 24?
 and three constants:
     NEW_NAME_EACH_TIME         True if the desktop ignores a changed file with the same name
     HAS_INSTALLER              True if an installer takes care of autostart
-    HAS_WIDGET                 True if there is an Overlay: a see-through picture on the desktop, for widget.py
+    HAS_WIDGET                 True if there is an Overlay, a widget_host() for them, and a work_area():
+                               see-through pictures on the desktop, for widget.py
 """
 import sys
 

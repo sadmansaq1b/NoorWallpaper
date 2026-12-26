@@ -13,7 +13,7 @@ It draws your wallpaper, sets it, and goes quiet.
 
 | On Windows, while you work | |
 |---|---|
-| Memory | about 15 MB, and about 20 MB more with the desktop widget on |
+| Memory | about 15 MB, and about 20 MB more with the desktop widgets on |
 | Processor | about 0% |
 | Internet | not needed. Only the widget uses it, to find your city and for weather |
 | Account, ads, tracking | none |
@@ -27,7 +27,9 @@ Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qa
 
 ![Wallpaper on a Friday with the anxious mood](previews/preview_2026-11-27_anxious.png)
 
-![The Noor window: today's wallpaper, the moods, and buttons to shuffle, copy, save and read more](docs/window.png)
+![The Noor window: today's wallpaper, the moods, and a colour and feel to go with them](docs/window.png)
+
+![The Widgets page: a clock, prayer times and a dhikr counter lined up on the wallpaper](docs/widgets.png)
 
 - 1,128 texts: 800 Quran passages and 328 ahadith, tagged by mood and occasion (Jumu'ah,
   Ayyam al-Bid, Ramadan, the last ten nights, both Eids, Arafah, Muharram, Ashura and more).
@@ -44,7 +46,7 @@ Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qa
 ## Install
 Download the file for your system from the
 [latest release](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest). None of them need
-Python, and there is nothing more to download: over 500 photos and a set of quiet wallpapers made for Noor are
+Python, and there is nothing more to download: almost 480 wallpapers, each one looked at and chosen for calm, are
 inside. The Android app has about 200 of them, so it stays small.
 
 | System | File |
@@ -109,21 +111,26 @@ photos and settings. Or without opening the window:
 ## Using it
 **Set Mood** opens the Noor window. Every change shows on the wallpaper straight away.
 
-- **Today:** click a mood, or **Shuffle** for another text. **New photo** changes only the photo. **Copy text**
-  copies the words with their reference, **Save image** keeps the wallpaper in the `saved` folder, and
-  **Read more** opens the text on its source site, with explanation. The mood clears each morning
-- **Photos:** look through all of them or one category: mosques, sky, sea, lakes, mountains, forest, desert, fields,
-  flowers, paths, mist or night. Click the heart on a photo to keep it in your favourites. **Use these every day** takes
-  your daily wallpaper from what is listed, such as only your favourites or only the sea. Add your own photos here too,
-  and keep one for a certain mood
-- **Widget** (Windows): the time, the date, the Hijri date, the next prayer, sehri and iftar, the days to Ramadan and the weather
-  on your desktop, behind your windows. Turn each part on or off, choose its look, and drag it where you like.
+- **Today:** click a mood, and if you like a second one with **and a little…**, a colour, or a feel such as quiet or
+  bright. Click it again to let it go. **Shuffle** brings another text. The round buttons take another photo, copy the
+  words with their reference, save the picture in the `saved` folder, open the text on its source site with
+  explanation, and keep the wallpaper in your favourites. All of it clears each morning
+- **Wallpapers:** collections (Painted light, Sakinah, Ramadan and Eid, Makkah and Madinah), 13 categories, your
+  favourites and your own photos in one place, with a search for names, places and colours. Click one to see it large
+  with today's text on it, or on the full screen, before you use it. **Use these every day** takes your daily wallpaper
+  from what is listed. In Ramadan and on Eid the wallpapers of those days come by themselves
+- **Widgets** (Windows): a clock, the date, the Hijri date, the next prayer, sehri and iftar, the days to Ramadan, the weather,
+  a dhikr counter and a line of your own, straight on the wallpaper, behind your windows. Drag one to any of nine places: they line up
+  by themselves, keep the same edges and stay clear of the text. Choose the letters, colour and size. A click on the dhikr counter counts one:
+  33 Subhanallah, 33 Al-hamdulillah and 34 Allahu Akbar (Sahih Muslim 596). It is off until you turn it on.
   The internet is only used to find your city and, with Weather on, for its weather about once an hour, both from
-  [Open-Meteo.com](https://open-meteo.com). The widget adds about 20 MB of RAM while it is on
+  [Open-Meteo.com](https://open-meteo.com). The widgets add about 20 MB of RAM while they are on
 - **Settings:** each day shows a short ayah and a hadith. You can choose only ayat, only hadith or one of them each
-  day by turns, allow long texts, move the text to the other side, and set
+  day by turns, allow long texts, choose the letters, put the text left, centre or right, and set
   today's Hijri date. **Language** changes the wallpaper to Bangla; the window itself stays in English.
-  **Light follows the day** makes the photo cooler at dawn, warmer at sunset and darker at night
+  **Light follows the day** makes the photo cooler at dawn, warmer at sunset and darker at night. The window itself can be night blue, forest green or light, with four accents
+
+The window can be any size, up to the full screen (F11).
 
 ## Prayer times
 Noor works them out from the position of your city. Choose how Fajr and Isha are found (Karachi, Muslim World
@@ -143,7 +150,7 @@ The `backgrounds` folder, `config.json` and `saved` are in your Noor al-Qalb fol
 
 When running from source they are in the repo folder.
 
-The easiest way is **Photos**, **Add photos** in the Noor window. You can also put `.jpg`, `.png` or `.webp`
+The easiest way is **Wallpapers**, **Add photos** in the Noor window. You can also put `.jpg`, `.png` or `.webp`
 photos in the `backgrounds` folder yourself. The engine picks one photo
 per day and avoids recent ones. It darkens the text side as much as each photo needs, so the text
 stays readable. The installed app mixes them with the photos it comes with. From source, Noor
@@ -153,7 +160,7 @@ For photos that match a mood, put them in a subfolder with the mood's name, for 
 `backgrounds\anxious`.
 
 The repo has Noor's own wallpapers but no photos. From source, double-click **`get_backgrounds.bat`** to download
-over 500 public-domain photos, sorted by mood, from Wikimedia Commons (about 300 MB) and
+466 public-domain wallpapers, sorted by mood, from Wikimedia Commons and [Riwaq](https://github.com/mirza-n-islam/Riwaq) (about 400 MB) and
 18 mosque photos from Pexels (about 11 MB). It opens one Unsplash photo in your browser so you can save it by hand.
 Credits are in [backgrounds/README.md](backgrounds/README.md).
 
@@ -168,16 +175,18 @@ Most of these are in the window under Settings.
 | `hadith_grade` | `false` | Show how authentic a hadith is, such as sahih, below its reference |
 | `light_follows_day` | `false` | Cooler at dawn, warmer at sunset, darker at night |
 | `long_texts` | `false` | `true` also uses the long texts, in smaller letters |
-| `photos` | `"both"` | `"mine"` uses only your photos, `"noor"` only the ones it came with, `"favourites"` the ones with a heart, and `"kind:sea"` one category |
+| `photos` | `"both"` | `"mine"` uses only your photos, `"noor"` only the ones it came with, `"favourites"` the ones with a heart, `"kind:sea"` one category, and `"set:painted"` one collection |
 | `favourites` | `[]` | The photos with a heart |
 | `hijri_offset` | `-1` | Days added to the Umm al-Qura date. `-1` matches Bangladesh moon sighting. Use `0` for Saudi dates. |
-| `text_side` | `"right"` | `"right"` or `"left"` |
+| `text_side` | `"right"` | `"left"`, `"centre"` or `"right"` |
+| `text_font` | `"elegant"` | The English letters: also `"classic"` or `"modern"` |
+| `theme`, `accent` | `"night"`, `"gold"` | The colours of the window |
 | `backgrounds_dir` | `"backgrounds"` | Folder with your photos |
 | `check_interval_minutes` | `10` | How often the engine checks for a mood change (the date is checked every minute) |
 | `mood_resets_daily` | `true` | Clear the mood each new day |
 | `photo_follows_mood` | `true` | Use the photos in `backgrounds\<mood>` for that mood |
 | `soften_photos` | `true` | Soften and tint the photo to suit the mood. `false` shows photos as they are |
-| `widget` | off | The desktop widget, set on the Widget page (Windows only) |
+| `widget` | off | The desktop widgets, set on the Widgets page (Windows only) |
 | `start_at_login` | `true` | Mac and Linux only. After changing it, open the app once |
 
 Changes take effect at the next check. From source, `python engine.py -once` applies one immediately.
@@ -235,4 +244,5 @@ Code: [GPL-3.0](LICENSE). The name and logo are not part of that licence. Quran 
 [risan/quran-json](https://github.com/risan/quran-json) (Arabic text via quranenc.com).
 Large library: unmodified texts from
 [QuranEnc.com](https://quranenc.com) (Rowwad Translation Center, Saheeh International) and
-[HadeethEnc.com](https://hadeethenc.com), under those sites' terms. Fonts: SIL OFL 1.1. Details in [NOTICE.md](NOTICE.md).
+[HadeethEnc.com](https://hadeethenc.com), under those sites' terms. Many of the wallpapers come from [Riwaq](https://github.com/mirza-n-islam/Riwaq) by
+Nayeem Mirza, who gives them to everyone (CC0). Fonts: SIL OFL 1.1. Details in [NOTICE.md](NOTICE.md).

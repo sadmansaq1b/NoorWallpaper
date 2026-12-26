@@ -28,7 +28,7 @@ jobs:
         with:
           path: backgrounds
           key: photos-${{ hashFiles('sources/photos.json', 'backgrounds/README.md') }}
-      - run: python get_backgrounds.py --moods
+      - run: python get_backgrounds.py --moods --phone
       - uses: actions/cache/save@v6
         if: steps.saved.outputs.cache-hit != 'true'
         with:

@@ -26,13 +26,15 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from urllib.parse import quote
 
 import desktop
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 ROOT = Path(__file__).resolve().parent  # program files: read-only in the installed app
 FROZEN = bool(getattr(sys, "frozen", False))  # True in the installed app
 DATA_DIR = Path(os.environ.get("NOOR_DATA") or desktop.data_dir())
@@ -49,7 +51,7 @@ KEEP_FILES = 3
 HISTORY = 1500  # ids of ayat and ahadith already shown, so 1000+ entries come round before repeats
 
 SHOWS = ("turns", "ayah", "hadith", "both")  # turns: an ayah one day, a hadith the next
-SOURCES = ("both", "mine", "noor", "favourites")  # or one category, such as "kind:sea"
+SOURCES = ("both", "mine", "noor", "favourites")  # or a category or collection, such as "kind:sea" or "set:painted"
 LANGUAGES = ("en", "bn")
 MOST_PHOTOS = 200
 
@@ -69,16 +71,22 @@ DEFAULT_CONFIG = {
     "photo_follows_mood": True,
     "soften_photos": True,
     "light_follows_day": False,
+    "text_font": "elegant",
+    "theme": "night",
+    "accent": "gold",
+    "window": None,
 }
 DEFAULT_WIDGET = {  # the time and weather on the desktop, see widget.py
     "on": False, "time": True, "date": True, "hijri": True, "weather": False, "fahrenheit": False,
     "prayer": False, "fasting": "off", "ramadan": False, "method": "karachi", "hanafi": True,
-    "back": "glass", "colour": "cream", "size": "m", "city": None, "place": None,
+    "dhikr": False, "note_on": False, "note": "", "font": "elegant", "colour": "auto", "size": "m", "hours": "auto",
+    "city": None, "slots": None,
 }
 if not desktop.HAS_INSTALLER:
     DEFAULT_CONFIG["start_at_login"] = True
 
 log = logging.getLogger("noor")
+DRAWING = threading.Lock()  # the fonts can only be used by one thread at a time
 
 
 # ── setup ────────────────────────────────────────────────────────────
@@ -124,13 +132,18 @@ def load_config() -> dict:
     cfg.update(saved)
     if cfg["show"] not in SHOWS:
         cfg["show"] = "both"
-    if cfg["photos"] not in SOURCES and str(cfg["photos"])[5:] not in KINDS:
+    group, _, name = str(cfg["photos"]).partition(":")
+    if cfg["photos"] not in SOURCES and name not in {"kind": KINDS, "set": SETS}.get(group, ()):
         cfg["photos"] = "both"
     if cfg["language"] not in LANGUAGES:
         cfg["language"] = "en"
     cfg["widget"] = {**DEFAULT_WIDGET, **(cfg.get("widget") or {})}
     if cfg["widget"]["fasting"] not in ("off", "ramadan", "always"):
         cfg["widget"]["fasting"] = "off"
+    if cfg["text_font"] not in ("elegant", "classic", "modern"):
+        cfg["text_font"] = "elegant"
+    if cfg["text_side"] not in ("left", "centre", "right"):
+        cfg["text_side"] = "right"
     return cfg
 
 
@@ -155,10 +168,14 @@ def load_state(cfg: dict | None = None, today: dt.date | None = None) -> dict:
     if st.get("mood_date") != today.isoformat():
         if cfg["mood_resets_daily"]:
             st["mood"] = None
+            for k in BOARD:
+                st.pop(k, None)
         st["shuffle"] = st["photo"] = 0
         st["mood_date"] = today.isoformat()
     if st.get("mood") not in MOODS:
         st["mood"] = None
+    if not st["mood"] or st.get("mood2") not in MOODS or st["mood2"] == st["mood"]:
+        st.pop("mood2", None)
     return st
 
 
@@ -173,15 +190,56 @@ def backgrounds_dir(cfg) -> Path:
 
 
 KINDS = {"mosques": "Mosques", "sky": "Sky", "sea": "Sea", "lakes": "Lakes", "mountains": "Mountains", "forest": "Forest",
-         "desert": "Desert", "fields": "Fields", "flowers": "Flowers", "paths": "Paths", "mist": "Mist", "night": "Night"}
+         "desert": "Desert", "fields": "Fields", "flowers": "Flowers", "paths": "Paths", "mist": "Mist", "night": "Night",
+         "patterns": "Patterns"}
+SETS = {"painted": "Painted light", "quiet": "Sakinah", "ramadan": "Ramadan and Eid", "haramain": "Makkah and Madinah"}
+BOARD = ("mood2", "colour", "feel")  # what the moodboard adds to a mood, all of it optional
+COLOURS = ("blue", "teal", "green", "gold", "rose", "violet", "grey")
+FEELS = ("quiet", "bright", "dark", "nature", "mosques")
+RIWAQ = "https://github.com/mirza-n-islam/Riwaq"
 
 
 @functools.cache
 def catalog() -> dict[str, dict]:
-    """What is known about Noor's photos, by file name without its ending: kind, by, title."""
+    """What is known about Noor's wallpapers, by file name without its ending: kind, by, title, sets and look."""
     out = {Path(p["file"]).stem: p for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8"))}
     own = json.loads((ROOT / "wallpapers" / "kinds.json").read_text(encoding="utf-8"))
-    return out | {name: {"kind": kind, "by": "Noor"} for name, kind in own.items()}
+    out |= {name: {"kind": kind, "by": "Noor", "sets": ["painted"]} for name, kind in own.items()}
+    looks = json.loads((ROOT / "sources" / "looks.json").read_text(encoding="utf-8"))
+    return {name: {**p, "look": looks.get(name, "").split()} for name, p in out.items()}
+
+
+def about(p: Path) -> dict:
+    """Name, maker and page of a wallpaper that comes with Noor, for people to see. Empty for the user's own."""
+    x = catalog().get(p.stem)
+    if not x:
+        return {}
+    name = Path(x["title"]).stem if x.get("title") and "riwaq" not in x else x.get("title") or p.stem.replace("-", " ").capitalize()
+    name = re.sub(r"\s*\((Unsplash|\d+)\)|\s+\d{6,}$", "", name.replace("_", " ")).strip(" .")
+    page = None
+    if x.get("riwaq"):
+        page = RIWAQ
+    elif x.get("title"):
+        page = "https://commons.wikimedia.org/wiki/File:" + quote(x["title"])
+    return {"name": name, "by": "Riwaq" if x["by"].startswith("Riwaq") else x["by"], "page": page, "kind": KINDS[x["kind"]]}
+
+
+def fits(p: Path, colour: str | None = None, feel: str | None = None) -> bool:
+    """Does it have this colour and this feel?"""
+    x = catalog().get(p.stem)
+    if not x:
+        return False
+    look, kind = x["look"], x["kind"]
+    if colour and colour not in look:
+        return False
+    if feel == "nature":
+        return kind not in ("mosques", "patterns")
+    return not feel or feel == kind or feel in look
+
+
+def in_set(p: Path, name: str) -> bool:
+    x = catalog().get(p.stem, {})
+    return name in x.get("sets", ()) or name in x.get("look", ())
 
 
 def kind_of(p: Path) -> str | None:
@@ -226,14 +284,28 @@ def favourites(cfg) -> list[Path]:
 
 
 def photos_in(cfg, which: str) -> list[Path]:
-    """What the window lists: "both" for all of them, "mine", "noor", "favourites" or "kind:sea"."""
+    """What the window lists: "both" for all of them, "mine", "noor", "favourites",
+    "kind:sea" or "set:painted"."""
     if which == "favourites":
         return favourites(cfg)
     if which == "mine":
         return my_photos(cfg)
     if which.startswith("kind:"):
         return [p for p in noor_photos(cfg) if kind_of(p) == which[5:]]
+    if which.startswith("set:"):
+        return [p for p in noor_photos(cfg) if in_set(p, which[4:])]
     return (my_photos(cfg) if which == "both" else []) + noor_photos(cfg)
+
+
+def search(cfg, text: str) -> list[Path]:
+    """The wallpapers whose name, category, collection, colour, look or mood has every one of these words."""
+    words = text.casefold().split()
+
+    def known(p):
+        x, a = catalog().get(p.stem, {}), about(p)
+        return " ".join([a.get("name", ""), a.get("kind", ""), *(v for k, v in SETS.items() if in_set(p, k)), *x.get("look", ()),
+                         mood_of(p) or "", "" if a else "my photo"]).casefold()
+    return [p for p in photos_in(cfg, "both") if all(w in known(p) for w in words)]
 
 
 def set_favourite(cfg, p: Path, on: bool) -> dict:
@@ -241,10 +313,34 @@ def set_favourite(cfg, p: Path, on: bool) -> dict:
     return change_config(favourites=[n for n in cfg["favourites"] if n != name] + [name] * on)
 
 
+def list_for(cfg, st, today: dt.date | None = None) -> list[Path]:
+    """The photos for this mood and what the moodboard adds to it. Without any of that, Ramadan and Eid
+    have pictures of their own. What was asked for is let go one by one if nothing has it all."""
+    mood, mood2, colour, feel = (st.get(k) for k in ("mood", *BOARD))
+    here = list_backgrounds(cfg, mood)
+    if cfg["photo_follows_mood"] and mood and mood2:
+        here = list(dict.fromkeys(here + list_backgrounds(cfg, mood2)))
+    if colour or feel:
+        every = photos_in(cfg, cfg["photos"])
+        for pool, c, f in ((here, colour, feel), (every, colour, feel), (noor_photos(cfg), colour, feel), (every, colour, None)):
+            if (c or f) and len(found := [p for p in pool if fits(p, c, f)]) > (3 if pool is here else 0):
+                return found
+        return here
+    if not mood and today and cfg["photos"] in ("both", "noor") and is_ramadan_or_eid(cfg, today):
+        return photos_in(cfg, "set:ramadan") or here
+    return here
+
+
+def is_ramadan_or_eid(cfg, today: dt.date) -> bool:
+    from wallpaper_core import to_hijri
+    _, m, d = to_hijri(today, int(cfg["hijri_offset"]))
+    return m == 9 or (m == 10 and d <= 3) or (m == 12 and d == 10)
+
+
 def list_backgrounds(cfg, mood: str | None = None) -> list[Path]:
     """Noor's photos for this mood, or all of them without one, and with them the user's own: those
     for any mood and those for this one. The photos setting narrows it to "mine", "noor", "favourites"
-    or one category, such as "kind:sea"; if that has none for the mood, the whole of it is used."""
+    or one category or collection, such as "kind:sea"; if that has none for the mood, the whole of it is used."""
     mood = mood if cfg["photo_follows_mood"] else None
     every = noor_photos(cfg)
     noor = [p for p in every if mood_of(p) == mood] or every if mood else every
@@ -253,7 +349,7 @@ def list_backgrounds(cfg, mood: str | None = None) -> list[Path]:
     which = cfg["photos"]
     if which == "favourites" and (liked := favourites(cfg)):
         return [p for p in liked if mood and mood_of(p) == mood] or liked
-    if which.startswith("kind:") and (same := [p for p in every if kind_of(p) == which[5:]]):
+    if ":" in which and (same := photos_in(cfg, which)):
         return [p for p in same if mood and mood_of(p) == mood] or same
     if which == "noor":
         return noor or mine
@@ -315,7 +411,7 @@ def _name(cfg, p: Path) -> str:
 
 def _photo_turn(cfg, st, today) -> str:
     mood = st.get("mood") if cfg["photo_follows_mood"] else None
-    return f"{today.isoformat()}|{mood or '-'}|{st.get('photo', 0)}"
+    return f"{today.isoformat()}|{mood or '-'}|{st.get('photo', 0)}" + "".join(f"|{k}:{st[k]}" for k in BOARD if st.get(k))
 
 
 def find_photo(cfg, name: str | None) -> Path | None:
@@ -335,7 +431,7 @@ def choose_background(cfg, st, today: dt.date) -> Path | None:
     if st.get("bg_for") == want and (same := find_photo(cfg, st.get("bg"))):
         return same
     by_name = {}
-    for p in list_backgrounds(cfg, st.get("mood")):
+    for p in list_for(cfg, st, today):
         by_name.setdefault(_name(cfg, p), p)
     if not by_name:
         return None
@@ -357,7 +453,8 @@ def shows(cfg, st, today) -> str:
 
 def picks_key(cfg, today, st) -> str:
     return (f"{today.isoformat()}|{st.get('mood') or '-'}|{st.get('shuffle', 0)}"
-            f"|{shows(cfg, st, today)}|{'long' if cfg['long_texts'] else 'short'}" + ("|bn" if cfg["language"] == "bn" else ""))
+            f"|{shows(cfg, st, today)}|{'long' if cfg['long_texts'] else 'short'}" 
+            + ("|bn" if cfg["language"] == "bn" else "") + (f"|and:{st['mood2']}" if st.get("mood2") else ""))
 
 
 def seen_before(st, key) -> list[str]:
@@ -444,7 +541,7 @@ def light_now(cfg) -> str:
 
 def render_key(cfg, today, st, size, light="day") -> str:
     return (f"{picks_key(cfg, today, st)}|{st.get('bg') or '-'}|{size[0]}x{size[1]}|{cfg['hijri_offset']}"
-            f"|{cfg['text_side']}|{'soft' if cfg['soften_photos'] else 'plain'}|{cfg['language']}|{'arabic' if cfg['hadith_arabic'] else '-'}|{'grade' if cfg['hadith_grade'] else '-'}|{light}")
+            f"|{cfg['text_side']}|{cfg['text_font']}|{'soft' if cfg['soften_photos'] else 'plain'}|{cfg['language']}|{'arabic' if cfg['hadith_arabic'] else '-'}|{'grade' if cfg['hadith_grade'] else '-'}|{light}")
 
 
 def set_wallpaper(path: Path):
@@ -461,10 +558,21 @@ def _cleanup_old():
             pass
 
 
+def draw(cfg, st, today: dt.date, size, bg: Path | None, light="day"):
+    """The wallpaper as (picture, what is on it), without setting or remembering anything."""
+    import wallpaper_core as core
+    with DRAWING:
+        return core.render_wallpaper(
+            today, st["mood"], size, background=bg, hijri_offset=int(cfg["hijri_offset"]), shuffle=int(st["shuffle"]),
+            text_side=cfg["text_side"], seen=seen_before(st, picks_key(cfg, today, st)), soft=bool(cfg["soften_photos"]),
+            what=shows(cfg, st, today), short=not cfg["long_texts"], language=cfg["language"], light=light,
+            hadith_arabic=bool(cfg["hadith_arabic"]), hadith_grade=bool(cfg["hadith_grade"]), mood2=st.get("mood2"),
+            text_font=cfg["text_font"])
+
+
 def apply(force: bool = False) -> bool:
     """Render and set today's wallpaper if anything changed (or force).
     Safe to call from mood.pyw in-process. Returns True if it rendered."""
-    import wallpaper_core as core
     setup_logging()
     desktop.prepare()
     cfg = load_config()
@@ -482,19 +590,16 @@ def apply(force: bool = False) -> bool:
 
     t0 = time.perf_counter()
     pkey = picks_key(cfg, today, st)
-    opts = dict(hijri_offset=int(cfg["hijri_offset"]), shuffle=int(st["shuffle"]),
-                text_side=cfg["text_side"], seen=seen_before(st, pkey),
-                soft=bool(cfg["soften_photos"]), what=shows(cfg, st, today), short=not cfg["long_texts"],
-                language=cfg["language"], hadith_arabic=bool(cfg["hadith_arabic"]), hadith_grade=bool(cfg["hadith_grade"]), light=light)
     try:
-        img, sel = core.render_wallpaper(today, st["mood"], size, background=bg, **opts)
+        img, sel = draw(cfg, st, today, size, bg, light)
     except Exception:
         if bg is None:
             raise
         log.exception("photo background %s failed; using generated background", bg)
         st["bg"] = None
-        img, sel = core.render_wallpaper(today, st["mood"], size, background=None, **opts)
+        img, sel = draw(cfg, st, today, size, None, light)
     remember(st, pkey, sel)
+    st["text_box"] = sel.box
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = DATA_DIR / "render.tmp.png"
     img.save(tmp, optimize=False)
@@ -651,7 +756,7 @@ def preview(date_s: str, mood: str | None):
     img, sel = core.render_wallpaper(day, mood, desktop.screen_size(), hijri_offset=int(cfg["hijri_offset"]),
                                      background=bg, text_side=cfg["text_side"], soft=bool(cfg["soften_photos"]),
                                      what=shows(cfg, {}, day), short=not cfg["long_texts"],
-                                     language=cfg["language"], hadith_arabic=bool(cfg["hadith_arabic"]), hadith_grade=bool(cfg["hadith_grade"]))
+                                     language=cfg["language"], hadith_arabic=bool(cfg["hadith_arabic"]), hadith_grade=bool(cfg["hadith_grade"]), text_font=cfg["text_font"])
     out_dir = HOME / "previews"
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"preview_{day}_{mood or 'none'}.png"

@@ -1,6 +1,6 @@
 """Prepare what the Android app takes from the rest of the repo: texts, fonts and photos.
 
-    python get_backgrounds.py --moods
+    python get_backgrounds.py --moods --phone
     python tools/build_android_assets.py
     cd android && gradle assembleDebug        (or open the android folder in Android Studio)
 
@@ -26,7 +26,7 @@ def photos(out: Path) -> tuple[int, dict]:
     """Copy the photos. Returns their size, and the kind, photographer and page of each."""
     chosen = [p for p in listed() if p.get("phone")]
     total = pack_all(chosen, out, tall=True, most=170_000)
-    about = {name_of(p).with_suffix(".webp").as_posix(): [p["kind"], p["by"], p["title"]] for p in chosen}
+    about = {name_of(p).with_suffix(".webp").as_posix(): [p["kind"], p["by"], "" if "riwaq" in p else p["title"]] for p in chosen}
     own = ROOT / "wallpapers" / "phone"  # Noor's own, already tall
     kinds = json.loads((ROOT / "wallpapers" / "kinds.json").read_text(encoding="utf-8"))
     for p in own.rglob("*.jpg"):

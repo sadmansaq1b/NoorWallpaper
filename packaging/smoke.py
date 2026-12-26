@@ -45,6 +45,9 @@ def shoot(name):
         return
     shots.mkdir(parents=True, exist_ok=True)
     cmd = {"darwin": ["screencapture", "-x"], "linux": ["import", "-window", "root"]}.get(sys.platform)
+    if sys.platform == "win32":
+        from PIL import ImageGrab
+        ImageGrab.grab().save(shots / f"{name}.png")
     if cmd:
         subprocess.run([*cmd, str(shots / f"{name}.png")], timeout=30)
 
@@ -52,7 +55,9 @@ def shoot(name):
 widget = sys.platform == "win32"
 if widget:
     data.mkdir(parents=True)
-    (data / "config.json").write_text(json.dumps({"widget": {"on": True}}), encoding="utf-8")
+    (data / "config.json").write_text(json.dumps({"widget": {
+        "on": True, "prayer": True, "ramadan": True, "fasting": "always", "dhikr": True, "slots": {"dhikr": "tl", "clock": "bl"},
+        "city": {"name": "Dhaka", "place": "Dhaka", "lat": 23.71, "lon": 90.41}}}), encoding="utf-8")
 
 try:
     r = subprocess.run([exe, "-once"], env=env, timeout=90)
@@ -66,7 +71,19 @@ try:
     check("a second engine leaves", second.returncode == 0 and engine.poll() is None)
     if widget:
         check("the engine starts the widget", wait_for(lambda: "widget started" in log()))
-        time.sleep(3)
+        time.sleep(4)
+        import ctypes
+        user = ctypes.windll.user32
+        user.SetProcessDPIAware()
+        at = round(72 * user.GetSystemMetrics(1) / 1080)  # on the first letters of the dhikr counter
+        user.SetCursorPos(at, at)
+        user.mouse_event(2, 0, 0, 0, 0)
+        user.mouse_event(4, 0, 0, 0, 0)
+        counted = data / "dhikr.json"
+        ok = wait_for(counted.exists, 5)
+        shoot("widgets")
+        if os.environ.get("GITHUB_ACTIONS"):  # elsewhere a window may be in front of it
+            check("a click counts one dhikr", ok and json.loads(counted.read_text(encoding="utf-8"))["count"] == 1)
     r = subprocess.run([exe, "-stop"], env=env, timeout=40)
     if widget:
         check("the widget stops with it", wait_for(lambda: "widget stopped" in log(), 10))

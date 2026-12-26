@@ -1,4 +1,5 @@
-"""The time, next prayer and weather on the desktop: a small see-through window of its own, behind all others.
+"""The time, next prayer, weather and a dhikr counter on the desktop: letters straight on
+the wallpaper, behind all windows, each piece set on one shared grid.
 
 It is a process of its own (engine.py -widget), started by the engine and the Noor window while it is
 on, so the engine stays small for those who don't use it. Changes in config.json show within a second.
@@ -11,18 +12,27 @@ import subprocess
 import threading
 import time
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import desktop
 import engine
 import wallpaper_core as core
-from icons import icon
 
-COLOURS = {"cream": (244, 240, 230), "gold": (227, 194, 124), "white": (255, 255, 255)}
-SIZES = {"s": 0.78, "m": 1.0, "l": 1.3}
+COLOURS = {"cream": (248, 243, 232), "gold": (232, 201, 134), "white": (255, 255, 255), "night": (24, 30, 46)}
+SIZES = {"s": 0.8, "m": 1.0, "l": 1.25}
+FONTS = {  # large figures, headings, small lines
+    "elegant": ("DMSerifDisplay-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Regular.ttf"),
+    "classic": ("Marcellus-Regular.ttf", "Marcellus-Regular.ttf", "Marcellus-Regular.ttf"),
+    "modern": ("Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Regular.ttf"),
+    "airy": ("Poppins-ExtraLight.ttf", "Poppins-Light.ttf", "Poppins-Light.ttf"),
+}
+PIECES = ("clock", "hijri", "prayer", "fasting", "ramadan", "weather", "dhikr", "note")
+SLOTS = tuple(row + column for row in "tmb" for column in "lcr")  # top, middle, bottom; left, centre, right
+HOME_SLOTS = {"clock": "tl", "hijri": "tr", "prayer": "ml", "fasting": "ml", "ramadan": "tc", "weather": "bl",
+              "dhikr": "br", "note": "bc"}
+MARGIN, GAP = 64, 30  # on a screen 1080 pixels high: around the edges, and between two in one place
 LOCK_PATH = engine.DATA_DIR / "widget.lock"
 STOP_NAME = engine.DATA_DIR / "widget"  # its own "please stop" signal, apart from the engine's
-SHADOW = (10, 16, 28)
 
 
 def shows_weather(look) -> bool:
@@ -37,9 +47,46 @@ def shows_fasting(look) -> bool:
     return bool(look["fasting"] != "off" and look["city"])
 
 
-def clock(t: dt.datetime) -> str:
+def pieces(look) -> list[str]:
+    """The ones that are on."""
+    on = {"clock": look["time"] or look["date"], "hijri": look["hijri"], "prayer": shows_prayer(look),
+          "fasting": shows_fasting(look), "ramadan": look["ramadan"], "weather": shows_weather(look),
+          "dhikr": look["dhikr"], "note": look["note_on"] and look["note"].strip()}
+    return [p for p in PIECES if on[p]]
+
+
+def clock24(look) -> bool:
+    """As the computer's clock, unless 12 or 24 hours was chosen."""
+    return desktop.clock24() if look["hours"] not in ("12", "24") else look["hours"] == "24"
+
+
+def clock(t: dt.datetime, h24: bool) -> str:
     t = t.astimezone()
-    return f"{t:%H:%M}" if desktop.clock24() else f"{t:%I:%M %p}".lstrip("0")
+    return f"{t:%H:%M}" if h24 else f"{t:%I:%M %p}".lstrip("0")
+
+
+# ── dhikr: "Subhanallah thirty-three times, Al-hamdulillah thirty-three times, and Allahu Akbar thirty-four times"
+# after every prescribed prayer (Sahih Muslim 596, HadeethEnc.com 6259) ──
+DHIKR = (("Subhanallah", 33), ("Al-hamdulillah", 33), ("Allahu Akbar", 34))
+DHIKR_PATH = engine.DATA_DIR / "dhikr.json"
+
+
+def dhikr_state(today: dt.date | None = None) -> dict:
+    """Which of the three it is at, how many so far, and how many times all three were finished today."""
+    today = (today or dt.date.today()).isoformat()
+    st = engine._read_json(DHIKR_PATH, {})
+    if not isinstance(st, dict) or st.get("day") != today or st.get("step") not in (0, 1, 2):
+        return {"day": today, "step": 0, "count": 0, "rounds": 0}
+    return st
+
+
+def count_dhikr(st: dict) -> dict:
+    """One more. After the last of one, the next one begins."""
+    st = {**st, "count": st["count"] + 1}
+    if st["count"] >= DHIKR[st["step"]][1]:
+        st = {**st, "count": 0, "step": (st["step"] + 1) % 3, "rounds": st["rounds"] + (st["step"] == 2)}
+    engine._write_json(DHIKR_PATH, st)
+    return st
 
 
 def fasting_line(look, now: dt.datetime, hijri_offset: int) -> tuple[str, str] | None:
@@ -47,101 +94,227 @@ def fasting_line(look, now: dt.datetime, hijri_offset: int) -> tuple[str, str] |
     import prayer
     found = prayer.fasting(now.astimezone(), look["city"]["lat"], look["city"]["lon"], look["method"],
                            hijri_offset if look["fasting"] == "ramadan" else None)
-    return found and (clock(found[0]), clock(found[1]))
+    return found and tuple(clock(t, clock24(look)) for t in found)
 
 
-def prayer_line(look, now: dt.datetime) -> tuple[str, str] | None:
-    """The next prayer: its name, then its time on this computer's clock and how long until then."""
+def lines_of(piece: str, look, now: dt.datetime, hijri_offset: int, weather: dict | None, waiting=True, dhikr=None) -> list[tuple]:
+    """What a piece says: (text, "huge" "large" "head" "line" or "small")."""
     import prayer
-    now = now.astimezone()
-    found = prayer.next_prayer(now, look["city"]["lat"], look["city"]["lon"], look["method"], look["hanafi"])
-    if not found:
-        return None
-    left = int((found[1] - now).total_seconds() + 59) // 60
-    return found[0], f"{clock(found[1])}  ·  in " + (f"{left // 60} h {left % 60} min" if left >= 60 else f"{left} min")
-
-
-def draw(look: dict, now: dt.datetime, hijri_offset: int, weather: dict | None, k: float, waiting=True) -> Image.Image:
-    """The widget as an RGBA picture. k is 1 on a screen 1080 pixels high."""
-    from weather import sky
-    k *= SIZES.get(look["size"], 1)
-    strong = COLOURS.get(look["colour"], COLOURS["cream"])
-    f_time = core.font("Inter-Regular.ttf", round(82 * k))
-    f_small = core.font("Inter-Regular.ttf", round(17 * k))
-    f_temp = core.font("Inter-SemiBold.ttf", round(21 * k))
-    d = ImageDraw.Draw(Image.new("L", (1, 1)))
-    rows = []  # (height, [(kind, thing, font, alpha, width)])
-
-    def text(s, f, alpha=255):
-        return ("text", s, f, alpha, d.textlength(s, font=f))
-    if look["time"]:
-        s = f"{now:%H:%M}" if desktop.clock24() else f"{now:%I:%M}".lstrip("0")
-        rows.append((94 * k, [text(s, f_time)]))
-    dates = [f"{now:%a} {now.day} {now:%b}"] if look["date"] else []
-    if look["hijri"]:
+    h24 = clock24(look)
+    if piece == "clock":
+        out = [(f"{now:%H:%M}" if h24 else f"{now:%I:%M}".lstrip("0"), "huge")] if look["time"] else []
+        return out + ([(f"{now:%A}, {now.day} {now:%B}", "line" if out else "head")] if look["date"] else [])
+    if piece == "hijri":
         y, m, day = core.to_hijri(now.date(), hijri_offset)
-        dates.append(f"{day} {core.HIJRI_MONTHS[m - 1]} {y}")
-    if dates:
-        rows.append((30 * k, [text("  ·  ".join(dates), f_small, 225)]))
-    if shows_prayer(look) and (line := prayer_line(look, now)):
-        rows.append((36 * k, [text(line[0], f_temp), text("", f_small)[:4] + (10 * k,), text(line[1], f_small, 225)]))
-    if shows_fasting(look) and (ends := fasting_line(look, now, hijri_offset)):
-        gap = text("", f_small)[:4]
-        rows.append((36 * k, [text("Sehri", f_small, 225), gap + (8 * k,), text(ends[0], f_temp), gap + (22 * k,),
-                              text("Iftar", f_small, 225), gap + (8 * k,), text(ends[1], f_temp)]))
-    if look["ramadan"]:
-        from prayer import ramadan
-        rows.append((30 * k, [text(ramadan(now.date(), hijri_offset), f_small, 225)]))
-    if shows_weather(look):
-        if weather:
-            words, name = sky(weather["code"], weather["day"])
-            c = weather["celsius"]
-            temp = f"{round(c * 9 / 5 + 32 if look['fahrenheit'] else c)}°"
-            px = round(26 * k)
-            rows.append((36 * k, [("icon", name, px, 255, px + 9 * k), text(temp, f_temp),
-                                  text("", f_small)[:4] + (10 * k,), text(f"{words}  ·  {look['city']['name']}", f_small, 225)]))
+        return [(f"{day} {core.HIJRI_MONTHS[m - 1]} {y}", "head")]
+    if piece == "prayer":
+        here = now.astimezone()
+        found = prayer.next_prayer(here, look["city"]["lat"], look["city"]["lon"], look["method"], look["hanafi"])
+        if not found:
+            return []
+        left = int((found[1] - here).total_seconds() + 59) // 60
+        return [(f"{found[0]} {clock(found[1], h24)}", "head"), ("in " + (f"{left // 60} h {left % 60} min" if left >= 60 else f"{left} min"), "small")]
+    if piece == "fasting":
+        ends = fasting_line(look, now, hijri_offset)
+        return [(f"Iftar {ends[1]}", "head"), (f"Sehri ends {ends[0]}", "small")] if ends else []
+    if piece == "ramadan":
+        number, word, rest = prayer.ramadan(now.date(), hijri_offset).partition(" to ")
+        return [(number, "head")] + ([(word.strip() + " " + rest, "small")] if rest else [])
+    if piece == "weather":
+        from weather import sky
+        if not weather:
+            return [("Getting the weather…" if waiting else "No recent weather", "small")]
+        c = weather["celsius"]
+        return [(f"{round(c * 9 / 5 + 32 if look['fahrenheit'] else c)}°", "large"), (sky(weather["code"], weather["day"])[0], "line"),
+                (look["city"]["name"], "small")]
+    if piece == "dhikr":
+        st = dhikr or dhikr_state(now.date())
+        name, most = DHIKR[st["step"]]
+        return [(f"{st['count']} of {most}", "head"), (name, "line")] + ([(f"{st['rounds']} done today", "small")] if st["rounds"] else [])
+    return [(look["note"].strip(), "line")]
+
+
+KINDS = {"huge": (0, 92, 26), "large": (0, 66, 20), "head": (1, 25, 13), "line": (2, 20, 12), "small": (2, 15.5, 10)}
+
+
+def draw(lines: list[tuple], look, k: float, side="l", colour=None) -> tuple[Image.Image, tuple]:
+    """The lines as an RGBA picture, and where the letters themselves are in it: (left, top, right, bottom).
+    side is "l", "c" or "r". Every line is set by its visible edge, not by the empty space fonts keep
+    around letters, so that pieces above each other line up exactly. k is 1 on a screen 1080 pixels high."""
+    k *= SIZES.get(look["size"], 1)
+    strong = colour or COLOURS.get(look["colour"]) or COLOURS["cream"]
+    files = FONTS.get(look["font"], FONTS["elegant"])
+    done = []  # (mask of the letters, space above it, alpha)
+    for i, (text, kind) in enumerate(lines):
+        which, size, space = KINDS[kind]
+        bangla = any("\u0980" <= ch <= "\u09ff" for ch in text)
+        f = core.arfont("TiroBangla-Regular.ttf", round(size * k * 1.1)) if bangla else core.font(files[which], max(6, round(size * k)))
+        big = Image.new("L", (round((f.width(text) if bangla else f.getlength(text)) + size * k * 2), round(size * k * 3)))
+        if bangla:
+            layer = Image.new("RGBA", big.size, (255, 255, 255, 0))
+            f.draw(layer, size * k, size * k * .6, text, (255, 255, 255, 255))
+            big = layer.getchannel("A")
         else:
-            rows.append((36 * k, [text("Getting the weather…" if waiting else "No recent weather", f_small, 225)]))
-    pad_x, pad_y = 30 * k, 20 * k
-    W = round(max((sum(p[4] for p in parts) for _, parts in rows), default=60 * k) + pad_x * 2)
-    H = round(sum(h for h, _ in rows) + pad_y * 2)
-
-    # A see-through back that still catches the mouse, so it can be moved by any part of it
-    alpha = {"clear": 2, "glass": 120, "solid": 238}.get(look["back"], 120)
-    mask = Image.new("L", (W * 3, H * 3))
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, W * 3 - 1, H * 3 - 1], 26 * k * 3, fill=alpha)
-    out = Image.new("RGBA", (W, H), (13, 23, 41, 0))
-    out.putalpha(mask.resize((W, H), Image.BOX))
-
-    over = Image.new("RGBA", (W, H), (*strong, 0))
-    pen, y = ImageDraw.Draw(over), pad_y
-    for h, parts in rows:
-        x = (W - sum(p[4] for p in parts)) / 2
-        for kind, thing, f, a, w in parts:
-            if kind == "icon":
-                over.alpha_composite(icon(thing, f, strong), (round(x), round(y + (h - f) / 2)))
-            elif thing:
-                pen.text((x, y + h / 2), thing, font=f, fill=(*strong, a), anchor="lm")
-            x += w
-        y += h
-    if look["back"] == "clear":  # a faint, wide shadow keeps the letters readable on a bright photo
-        from PIL import ImageFilter
-        shade = over.getchannel("A").filter(ImageFilter.GaussianBlur(9 * k)).point(lambda v: min(56, v))
-        dark = Image.new("RGBA", (W, H), (*SHADOW, 0))
-        dark.putalpha(shade)
-        out.alpha_composite(dark)
+            ImageDraw.Draw(big).text((size * k, size * k * 2), text, font=f, fill=255, anchor="ls")
+        box = big.getbbox() or (0, 0, 1, 1)
+        # The height is that of the capitals and figures, the same for every text in this size
+        top, base = (box[1], box[3]) if bangla else (round(size * k * 2 + f.getbbox("H0", anchor="ls")[1]), round(size * k * 2))
+        done.append((big.crop((box[0], 0, box[2], big.height)), top, base, space * k if i else 0, 255 if kind != "small" else 215))
+    pad = round(22 * k)
+    wide = max(m.width for m, *_ in done)
+    tall = sum(base - top + space for _, top, base, space, _ in done)
+    out = Image.new("RGBA", (wide + pad * 2, round(tall) + pad * 2), (*strong, 0))
+    letters, y = Image.new("L", out.size), float(pad)
+    for mask, top, base, space, alpha in done:
+        y += space
+        x = pad + {"l": 0, "c": (wide - mask.width) / 2, "r": wide - mask.width}[side]
+        part = Image.new("L", out.size)
+        part.paste(mask, (round(x), round(y) - top))
+        letters = ImageChops.lighter(letters, part.point(lambda v, a=alpha: v * a // 255))
+        y += base - top
+    # A faint, wide shadow, or glow behind dark letters, keeps them readable without a box
+    dark = sum(strong) < 300
+    shade = letters.filter(ImageFilter.GaussianBlur(9 * k)).point(lambda v: 2 + min(92, round(v * 1.1)))
+    out = Image.new("RGBA", out.size, (*((255, 252, 245) if dark else (8, 12, 22)), 0))
+    out.putalpha(shade)  # never quite 0, so that the whole piece can be taken with the mouse
+    over = Image.new("RGBA", out.size, (*strong, 0))
+    over.putalpha(letters)
     out.alpha_composite(over)
+    return out, (pad, pad, pad + wide, pad + round(tall))
+
+
+def slot_of(look, piece) -> str:
+    slot = (look["slots"] or {}).get(piece)
+    return slot if slot in SLOTS else HOME_SLOTS[piece]
+
+
+def order(look) -> list[str]:
+    """The pieces that are on, in the order in which those in one place are stacked."""
+    kept = [p for p in look["slots"] or {} if p in PIECES]
+    return [p for p in kept + [p for p in PIECES if p not in kept] if p in pieces(look)]
+
+
+def room(text_box, area) -> tuple[float, float]:
+    """The part of the screen the grid is on, from left to right: all of it, or beside the text."""
+    l, _, r, _ = area
+    if text_box:
+        gap = (r - l) * 0.012
+        x0, _, x1, _ = text_box
+        if (x0 + x1) / 2 > (l + r) / 2 + (r - l) * .08:
+            r = x0 - gap
+        elif (x0 + x1) / 2 < (l + r) / 2 - (r - l) * .08:
+            l = x1 + gap
+    return l, r
+
+
+def arrange(sizes: dict[str, tuple], look, area, k, text_box=None) -> dict[str, tuple[int, int]]:
+    """The top left corner of the letters of each piece. sizes: how wide and tall its letters are.
+    area is the screen without the taskbar and text_box where the wallpaper's own text is, both as
+    (left, top, right, bottom) in pixels."""
+    left, right = room(text_box, area)
+    m, gap = MARGIN * k, GAP * k * SIZES.get(look["size"], 1)
+    top, bottom = area[1] + m, area[3] - m
+    left, right = left + m, right - m
+    stacks: dict[str, list] = {s: [] for s in SLOTS}
+    for p in order(look):
+        if p in sizes:
+            stacks[slot_of(look, p)].append(p)
+
+    def height(names):
+        return sum(sizes[p][1] for p in names) + gap * (len(names) - 1)
+    if text_box and room(text_box, area) == (area[0], area[2]):  # text in the middle: keep the middle column off it
+        for slot, to, space in (("mc", "bc", 0), ("tc", "tl", text_box[1] - m / 2 - top), ("bc", "bl", bottom - text_box[3] - m / 2)):
+            if stacks[slot] and height(stacks[slot]) > space:
+                stacks[to] += stacks[slot]
+                stacks[slot] = []
+    out = {}
+    for slot, names in stacks.items():
+        if not names:
+            continue
+        y = {"t": top, "m": (top + bottom - height(names)) / 2, "b": bottom - height(names)}[slot[0]]
+        for p in names:
+            w, h = sizes[p]
+            out[p] = (round({"l": left, "c": (left + right - w) / 2, "r": right - w}[slot[1]]), round(y))
+            y += h + gap
     return out
 
 
-def corner(look, screen, size, text_side) -> tuple[int, int]:
-    """Its top left corner. The place is kept as the middle, in parts of the screen, so it survives
-    another resolution. At first it is across from the text."""
-    try:
-        cx, cy = (float(v) for v in look["place"])
-    except (TypeError, ValueError):
-        cx, cy = (0.24 if text_side == "right" else 0.76), 0.5
-    return tuple(round(min(max(c * s - n / 2, 0), max(s - n, 0))) for c, s, n in zip((cx, cy), screen, size))
+def nearest(box, area, k, text_box=None) -> str:
+    """The place on the grid nearest to letters with this (left, top, right, bottom)."""
+    left, right = room(text_box, area)
+    m = MARGIN * k
+    x0, y0, x1, y1 = box
+    column = min("lcr", key=lambda c: abs({"l": left + m - x0, "c": (left + right - x0 - x1) / 2, "r": right - m - x1}[c]))
+    row = min("tmb", key=lambda r: abs({"t": area[1] + m - y0, "m": (area[1] + area[3] - y0 - y1) / 2, "b": area[3] - m - y1}[r]))
+    return row + column
+
+
+def move(look, piece: str, slot: str, above: str | None = None) -> dict:
+    """slots for config.json with this piece in this place, above another one or below all that are there."""
+    slots = {p: slot_of(look, p) for p in order(look)} | {p: s for p, s in (look["slots"] or {}).items() if p in PIECES and p not in order(look)}
+    slots.pop(piece, None)
+    out = {}
+    for p, s in slots.items():
+        if p == above:
+            out[piece] = slot
+        out[p] = s
+    out.setdefault(piece, slot)
+    return out
+
+
+def above_which(scene, look, piece: str, slot: str, y: float) -> str | None:
+    """The first piece already in that place whose middle is below y."""
+    for p in order(look):
+        if p != piece and p in scene.pictures and slot_of(look, p) == slot:
+            pic, (_, top) = scene.pictures[p]
+            if top + pic.height / 2 > y:
+                return p
+    return None
+
+
+class Scene:
+    """Everything needed to draw the pieces for one screen, or a small copy of it."""
+
+    def __init__(self, look, now, hijri_offset, screen, area, k, weather=None, waiting=True, dhikr=None, text_box=None, behind=None,
+                 zoom=1.0):
+        self.look, self.area, self.k = look, area, k
+        self.text_box = text_box and tuple(v * n for v, n in zip(text_box, screen * 2))
+        self.lines = {p: lines_of(p, look, now, hijri_offset, weather, waiting, dhikr) for p in pieces(look)}
+        self.lines = {p: x for p, x in self.lines.items() if x}
+        sizes = {}
+        for p, x in self.lines.items():
+            _, box = draw(x, look, k * zoom, "l", COLOURS["cream"])
+            sizes[p] = (box[2] - box[0], box[3] - box[1])
+        self.places = arrange(sizes, look, area, k, self.text_box)
+        self.pictures, self.boxes = {}, {}
+        for p, (x, y) in self.places.items():
+            w, h = sizes[p]
+            colour = None
+            if look["colour"] == "auto" and behind:  # dark letters where the wallpaper is bright
+                r = [v * n / s for v, n, s in zip((x, y, x + w, y + h), behind.size * 2, screen * 2)]
+                r = [max(0, int(r[0])), max(0, int(r[1])), int(r[2]) + 1, int(r[3]) + 1]
+                light = sorted(behind.crop(r).convert("L").resize((12, 6), Image.BOX).tobytes())
+                colour = COLOURS["night"] if light[len(light) // 4] > 150 else COLOURS["cream"]
+            side = self.side(x, w)
+            pic, box = draw(self.lines[p], look, k * zoom, side, colour)
+            self.boxes[p] = box
+            self.pictures[p] = (pic, (x - box[0], y - box[1]))
+
+    def slot_at(self, piece, x, y) -> str:
+        """The place nearest to this piece if the corner of its picture is at x, y."""
+        l, t, r, b = self.boxes[piece]
+        return nearest((x + l, y + t, x + r, y + b), self.area, self.k, self.text_box)
+
+    def dropped(self, look, piece, x, y) -> dict:
+        """slots for config.json after it was let go of there."""
+        slot = self.slot_at(piece, x, y)
+        return move(look, piece, slot, above_which(self, look, piece, slot, y + self.pictures[piece][0].height / 2))
+
+    def side(self, x, w):
+        """Letters lean to the edge that they stand on."""
+        left, right = room(self.text_box, self.area)
+        at = {"l": left + MARGIN * self.k, "r": right - MARGIN * self.k - w}
+        return next((s for s, edge in at.items() if abs(edge - x) <= 1), "c")
 
 
 # ── process ──────────────────────────────────────────────────────────
@@ -212,44 +385,80 @@ def run():
     import weather
     desktop.prepare()
     stopper = desktop.Stopper(STOP_NAME)
-    window = desktop.Overlay()
+    host = desktop.widget_host()
+    windows: dict = {}  # by piece
     fetch = Weather()
-    seen = {"config": None, "shown": None, "cfg": None, "size": (1, 1)}
+    seen = {"config": None, "cfg": None, "shown": None, "trimmed": False, "image": None, "behind": None, "box": None, "scene": None}
     engine.log.info("widget started (pid %s)", os.getpid())
 
-    def moved(x, y):
-        sw, sh = desktop.screen_size()
-        w, h = seen["size"]
-        engine.change_config(widget={"place": [round((x + w / 2) / sw, 4), round((y + h / 2) / sh, 4)]})
+    def open_piece(name):
+        w = desktop.Overlay(host)
+        w.picture = (1, 1)
 
-    def tick():
+        def moved(x, y):
+            """Let go of it: it goes to the nearest place on the grid, above the piece it was dropped on."""
+            scene, look = seen["scene"], engine.load_config()["widget"]
+            engine.change_config(widget={"slots": scene.dropped(look, name, x, y)})
+            seen["shown"] = None
+            tick(again=False)
+
+        def count():
+            count_dhikr(dhikr_state())
+            show()
+        w.on_moved = moved
+        if name == "dhikr":
+            w.on_click = count
+        else:
+            w.on_open = lambda: subprocess.Popen(engine.window_command(), env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
+        return w
+
+    def show():
+        cfg = seen["cfg"]
+        look = cfg["widget"]
+        now, screen, area = dt.datetime.now(), desktop.screen_size(), desktop.work_area()
+        sky = weather.latest(look["city"]) if shows_weather(look) else None
+        st = dhikr_state(now.date()) if look["dhikr"] else None
+        image = engine.current_image()
+        made = image and image.stat().st_mtime_ns
+        key = (now.strftime("%Y-%m-%d %H:%M"), seen["config"], screen, area, sky and sky["at"], fetch.failed, made, str(st))
+        if key == seen["shown"] or any(w.dragging for w in windows.values()):
+            return
+        if made != seen["image"]:
+            try:
+                with Image.open(image) as im:
+                    seen["behind"] = im.convert("RGB").resize((192, 108), Image.BOX)
+            except (OSError, AttributeError):
+                seen["behind"] = None
+            seen["box"], seen["image"] = engine._read_json(engine.STATE_PATH, {}).get("text_box"), made
+        scene = seen["scene"] = Scene(look, now, int(cfg["hijri_offset"]), screen, area, screen[1] / 1080, sky, not fetch.failed, st,
+                                      seen["box"], seen["behind"])
+        for name in [n for n in windows if n not in scene.pictures]:
+            windows.pop(name).close()
+        for name, (pic, at) in scene.pictures.items():
+            w = windows.get(name) or windows.setdefault(name, open_piece(name))
+            w.picture = pic.size
+            w.show(pic, at)
+        seen["shown"] = key
+
+    def tick(again=True):
         try:
             if stopper.wait(0):
-                return window.close()
+                return host.destroy()
             stamp = engine.CONFIG_PATH.stat().st_mtime_ns if engine.CONFIG_PATH.exists() else 0
             if stamp != seen["config"] or seen["cfg"] is None:
                 seen["cfg"], seen["config"] = engine.load_config(), stamp
-            cfg = seen["cfg"]
-            look = cfg["widget"]
-            if not look["on"]:
-                return window.close()
-            fetch.check(look)
-            now, screen = dt.datetime.now(), desktop.screen_size()
-            sky = weather.latest(look["city"]) if shows_weather(look) else None
-            key = (now.strftime("%Y-%m-%d %H:%M"), stamp, screen, sky and sky["at"], fetch.failed)
-            if key != seen["shown"] and not window.dragging:
-                first = seen["shown"] is None
-                pic = draw(look, now, int(cfg["hijri_offset"]), sky, screen[1] / 1080, waiting=not fetch.failed)
-                seen["size"], seen["shown"] = pic.size, key
-                window.show(pic, corner(look, screen, pic.size, cfg["text_side"]))
-                if first:
-                    desktop.trim_memory()
+            if not seen["cfg"]["widget"]["on"]:
+                return host.destroy()
+            fetch.check(seen["cfg"]["widget"])
+            show()
+            if not seen["trimmed"]:
+                seen["trimmed"] = True
+                desktop.trim_memory()
         except Exception:
             engine.log.exception("widget")
-        window.after(1000, tick)
+        if again:
+            host.after(1000, tick)
 
-    window.on_moved = moved
-    window.on_open = lambda: subprocess.Popen(engine.window_command(), env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
-    window.after(1, tick)
-    window.loop()
+    host.after(1, tick)
+    host.mainloop()
     engine.log.info("widget stopped")

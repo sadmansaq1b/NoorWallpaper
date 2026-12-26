@@ -72,7 +72,7 @@ How much each mood is softened and tinted is set in `FINISH` in `wallpaper_core.
 Add a line to `sources/photos.json`. Only CC0 or public-domain photos from Wikimedia Commons, with
 no people as the subject and calm space on the right for the text. `kind` is its category, one of `KINDS` in
 `engine.py`. Set `phone` to `true` only if the middle of the photo works on a tall screen: the Android app takes
-about 200, to stay small. Then run `python tools/list_photos.py`, which writes the credits in `backgrounds/README.md`.
+about 200, to stay small. Then run `python tools/describe_photos.py`, which finds the colours for the moodboard, and `python tools/list_photos.py`, which writes the credits in `backgrounds/README.md`.
 
 Photos straight from Pexels, Pixabay or Unsplash can't be added: their terms don't allow wallpaper collections.
 

@@ -1,4 +1,4 @@
-"""Make the photos in sources/photos.json small enough to ship: WebP, at most 1920 px wide.
+"""Make the photos in sources/photos.json small enough to ship: WebP, at most 2560 px wide.
 
     python get_backgrounds.py --moods
     python tools/pack_photos.py              # -> build/photos, which packaging/noor.spec puts in the app
@@ -37,9 +37,10 @@ def pack(src: Path, dest: Path, tall: bool, most: int) -> int:
         w = min(im.width, round(im.height * 0.8))
         left = (im.width - w) // 2
         im = im.crop((left, 0, left + w, im.height))
-    if im.width > 1920:
-        im = im.resize((1920, round(im.height * 1920 / im.width)), Image.LANCZOS)
-    for quality in (82, 70, 58):  # a smooth sky is small and shows every loss; a busy photo hides it
+    wide = 1920 if tall else 2560
+    if im.width > wide:
+        im = im.resize((wide, round(im.height * wide / im.width)), Image.LANCZOS)
+    for quality in (84, 76, 68):  # a smooth sky is small and shows every loss; a busy photo hides it
         out = io.BytesIO()
         im.save(out, "WEBP", quality=quality, method=4)
         if out.tell() <= most:
@@ -51,13 +52,13 @@ def pack(src: Path, dest: Path, tall: bool, most: int) -> int:
     return out.tell()
 
 
-def pack_all(photos: list[dict], out: Path, tall=False, most=190_000) -> int:
+def pack_all(photos: list[dict], out: Path, tall=False, most=330_000) -> int:
     """Total size in bytes."""
     jobs = []
     for p in photos:
-        src = ROOT / "backgrounds" / name_of(p)
+        src = ROOT / "backgrounds" / (Path("phone") / p["file"] if tall and "riwaq" in p else name_of(p))
         if not src.exists():
-            raise SystemExit(f"missing {src}: run python get_backgrounds.py --moods")
+            raise SystemExit(f"missing {src}: run python get_backgrounds.py --moods" + (" --phone" if tall else ""))
         jobs.append((src, (out / name_of(p)).with_suffix(".webp"), tall, most))
     wanted = {j[1] for j in jobs}
     for old in out.rglob("*.webp") if out.exists() else []:

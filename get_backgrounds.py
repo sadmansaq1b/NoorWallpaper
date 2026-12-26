@@ -1,15 +1,17 @@
 """Download background photos into the backgrounds folder.
 
 Two sets:
-  - Mood photos: public-domain (CC0) photos from Wikimedia Commons, a few for each mood, saved
-    in backgrounds/<mood>/, and some mosques for any day, in backgrounds/. The list is sources/photos.json.
+  - The wallpapers that come with Noor: public-domain (CC0) photos from Wikimedia Commons, and the
+    CC0 pictures of the Riwaq project, a few for each mood, saved in backgrounds/<mood>/, and some
+    for any day, in backgrounds/. The list is sources/photos.json.
   - The author's mosque photos from Pexels and Unsplash. Those sites don't allow their photos to
     be redistributed as a wallpaper pack, so each one is fetched from its original listing.
 
 Credits are in backgrounds/README.md.
 
     python get_backgrounds.py            # download any that are missing
-    python get_backgrounds.py --moods    # only the mood photos
+    python get_backgrounds.py --moods    # only the ones that come with Noor
+    python get_backgrounds.py --moods --phone    # and Riwaq's tall ones, for the Android app
     python get_backgrounds.py --dest DIR # download somewhere else
 
 Only this script uses the network. The wallpaper engine itself never does.
@@ -73,6 +75,13 @@ def commons_url(title: str) -> str:
     return "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(title) + "?width=1920"
 
 
+RIWAQ = "https://raw.githubusercontent.com/mirza-n-islam/Riwaq/4fa8aa70b83a998b78420ba89b34b47f95f08628/content/"
+
+
+def riwaq_url(name: str, phone=False) -> str:
+    return RIWAQ + (f"phone/wallpapers/{name}-p.jpg" if phone else f"wallpapers/{name}-f.jpg")
+
+
 def fetch_mood_photo(p: dict, dest: Path) -> tuple[str, int]:
     """The result, and the seconds to wait before trying again (0 if there is no point)."""
     out = (dest if p["mood"] == "general" else dest / p["mood"]) / p["file"]
@@ -80,7 +89,10 @@ def fetch_mood_photo(p: dict, dest: Path) -> tuple[str, int]:
         return "there", 0
     out.parent.mkdir(parents=True, exist_ok=True)
     try:
-        fetch(commons_url(p["title"]), out)
+        if "riwaq" not in p:
+            fetch(commons_url(p["title"]), out)
+        else:
+            fetch(riwaq_url(p["riwaq"]), out)
         return "saved", 0
     except urllib.error.HTTPError as e:
         asked = e.headers.get("Retry-After", "")
@@ -90,9 +102,31 @@ def fetch_mood_photo(p: dict, dest: Path) -> tuple[str, int]:
         return f"FAILED ({e})", 15
 
 
+def phone_photos(dest: Path) -> int:
+    """Riwaq's own tall cuts, in backgrounds/phone."""
+    failed = 0
+    (dest / "phone").mkdir(parents=True, exist_ok=True)
+
+    def one(p):
+        out = dest / "phone" / p["file"]
+        if out.exists():
+            return None
+        try:
+            return fetch(riwaq_url(p["riwaq"], phone=True), out)
+        except Exception as e:
+            return f"{p['file']}: {e}"
+    photos = [p for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8")) if "riwaq" in p and p["phone"]]
+    with cf.ThreadPoolExecutor(4) as ex:
+        for error in filter(None, ex.map(one, photos)):
+            print(" ", error)
+            failed += 1
+    print(f"  {len(photos)} tall pictures, {failed} failed.\n")
+    return failed
+
+
 def mood_photos(dest: Path) -> int:
     photos = json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8"))
-    print(f"{len(photos)} public-domain photos from Wikimedia Commons")
+    print(f"{len(photos)} public-domain pictures from Wikimedia Commons and Riwaq")
     done = {"saved": 0, "there": 0}
     failed = 0
     later = []
@@ -129,11 +163,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dest", type=Path, default=ROOT / "backgrounds")
     ap.add_argument("--no-browser", action="store_true", help="don't open Unsplash pages")
-    ap.add_argument("--moods", action="store_true", help="only the mood photos from Wikimedia Commons")
+    ap.add_argument("--moods", action="store_true", help="only the pictures that come with Noor")
+    ap.add_argument("--phone", action="store_true", help="also Riwaq's tall pictures, for the Android app")
     args = ap.parse_args()
     args.dest.mkdir(parents=True, exist_ok=True)
 
-    mood_failed = mood_photos(args.dest)
+    mood_failed = mood_photos(args.dest) + (phone_photos(args.dest) if args.phone else 0)
     if args.moods:
         return 1 if mood_failed else 0
 

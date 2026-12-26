@@ -46,6 +46,15 @@ def screen_size() -> tuple[int, int]:
     return (w, h) if w > 0 and h > 0 else (1920, 1080)
 
 
+def work_area() -> tuple[int, int, int, int]:
+    """The main screen without the taskbar: left, top, right, bottom."""
+    from ctypes import wintypes
+    r = wintypes.RECT()
+    if ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0) and r.right > r.left and r.bottom > r.top:
+        return r.left, r.top, r.right, r.bottom
+    return (0, 0, *screen_size())
+
+
 def set_wallpaper(path: Path):
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Desktop", 0, winreg.KEY_SET_VALUE) as k:
@@ -117,10 +126,10 @@ def load_fonts(paths):
             pass
 
 
-def style_window(root):
-    try:  # dark title bar: Windows 10 20H1+ uses attribute 20, 1809-1909 used 19
+def style_window(root, dark=True):
+    try:  # title bar in the colour of the window: Windows 10 20H1+ uses attribute 20, 1809-1909 used 19
         hwnd = int(root.wm_frame(), 16)
-        val = ctypes.c_int(1)
+        val = ctypes.c_int(int(dark))
         for attr in (20, 19):
             if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
                 break
@@ -151,27 +160,37 @@ def clock24() -> bool:
         return True
 
 
+def widget_host():
+    """The hidden window that the widget's pieces belong to."""
+    import tkinter as tk
+    ctypes.windll.user32.GetForegroundWindow.restype = ctypes.c_void_p
+    before = ctypes.windll.user32.GetForegroundWindow()  # Tk may take the focus from here on
+    host = tk.Tk()
+    host.withdraw()
+    host.before = before
+    return host
+
+
 class Overlay:
     """A picture with see-through parts on the desktop, behind every other window. It can be dragged;
-    a double click calls on_open."""
+    a click calls on_click and a double click on_open."""
     EX_STYLE = 0x00080000 | 0x00000080 | 0x08000000  # layered, not in the taskbar, never takes the focus
 
-    def __init__(self):
+    def __init__(self, host):
         import tkinter as tk
-        ctypes.windll.user32.GetForegroundWindow.restype = ctypes.c_void_p
-        self.before = ctypes.windll.user32.GetForegroundWindow()  # Tk may take the focus from here on
-        self.root = tk.Tk()
+        self.before = host.before
+        self.root = tk.Toplevel(host)
         self.root.withdraw()
         self.root.overrideredirect(True)
         self.root.title("Noor widget")
         self.dragging = None
         self.at = (0, 0)
-        self.on_moved = self.on_open = lambda *_: None
+        self.on_moved = self.on_open = self.on_click = lambda *_: None
         self.root.bind("<Button-1>", self._press)
         self.root.bind("<B1-Motion>", self._drag)
         self.root.bind("<ButtonRelease-1>", self._release)
         self.root.bind("<Double-Button-1>", lambda e: self.on_open())
-        self.after, self.loop, self.close = self.root.after, self.root.mainloop, self.root.destroy
+        self.close = self.root.destroy
         self.hwnd = None
 
     def _attach(self):
@@ -254,5 +273,7 @@ class Overlay:
         if self.dragging:
             before, self.dragging = self.dragging[2], None
             self._place(*self.at)  # a click brings a window forward: put it back behind the others
-            if self.at != before:
+            if abs(self.at[0] - before[0]) + abs(self.at[1] - before[1]) > 4:
                 self.on_moved(*self.at)
+            else:
+                self.on_click()

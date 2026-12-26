@@ -66,11 +66,13 @@ In `fonts/`, each with its licence file alongside:
 - Cormorant Garamond: Christian Thalmann (`OFL-cormorant-garamond.txt`)
 - Inter: Rasmus Andersson (`OFL-inter.txt`)
 - Tiro Bangla: Tiro Typeworks (`OFL-tiro-bangla.txt`)
+- **DM Serif Display** (Adobe, Google), **Marcellus** (Brian J. Bonislawsky, Astigmatic) and **Poppins** (The Poppins Project Authors), for the widgets
 
 ## Photos and wallpapers
 The wallpapers in [wallpapers/](wallpapers/README.md) were made for Noor and come with it under the
 same licence. No photos are included in the repo. The installers include the public-domain (CC0) photos
-listed in [backgrounds/README.md](backgrounds/README.md), with links to the photographers. That file
+listed in [backgrounds/README.md](backgrounds/README.md), with links to the photographers. Many of them are from
+[Riwaq](https://github.com/mirza-n-islam/Riwaq) by Nayeem Mirza, who dedicated its pictures to the public domain. That file
 also credits the other photos the download script fetches.
 
 ## Software in the installer

@@ -20,7 +20,8 @@ for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8
     if not src.exists():
         raise SystemExit(f"missing {src}: run python tools/pack_photos.py")
     datas.append((str(src), f"backgrounds/{folder}".rstrip("/")))
-datas += [(str(ROOT / "sources" / "photos.json"), "sources"), (str(ROOT / "wallpapers" / "kinds.json"), "wallpapers")]
+datas += [(str(ROOT / "sources" / f), "sources") for f in ("photos.json", "looks.json")]
+datas += [ (str(ROOT / "wallpapers" / "kinds.json"), "wallpapers")]
 # Noor's own wallpapers, which are in the repo
 own = ROOT / "wallpapers" / "desktop"
 for src in own.rglob("*.jpg"):

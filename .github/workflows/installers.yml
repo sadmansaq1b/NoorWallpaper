@@ -87,7 +87,7 @@ jobs:
       - name: Test on Windows
         if: runner.os == 'Windows'
         run: |
-          python packaging/smoke.py build/app/NoorWallpaper/NoorWallpaper.exe
+          python packaging/smoke.py build/app/NoorWallpaper/NoorWallpaper.exe shots
           if ($LASTEXITCODE) { exit 1 }
           python packaging/smoke_setup.py
       - name: Test on macOS, installed from the dmg

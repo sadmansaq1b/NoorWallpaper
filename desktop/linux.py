@@ -156,7 +156,7 @@ def load_fonts(paths):
         pass
 
 
-def style_window(root):
+def style_window(root, dark=True):
     pass
 
 

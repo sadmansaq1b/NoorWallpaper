@@ -169,6 +169,8 @@ class Selection:
     language: str = "en"
     hadith_arabic: bool = True  # above a hadith that is alone, where there is room for it
     hadith_grade: bool = False  # how authentic it is, below its reference
+    font: str = "elegant"  # of the English: "elegant", "classic" or "modern"
+    box: list | None = None  # where the text is, in parts of the screen: left, top, right, bottom
 
     @property
     def shown(self) -> list[dict]:
@@ -180,7 +182,8 @@ def _mood_line(mood):
 
 
 def select(content, day: dt.date, hijri, mood: str | None, shuffle: int = 0,
-           seen=(), language="en") -> Selection:
+           seen=(), language="en", mood2: str | None = None) -> Selection:
+    """mood2 is a second feeling: the hadith then answers that one, and the ayah the first."""
     occ = occasions_for(day, hijri)
     # weak occasions (whole-month labels) never override a mood
     strong = [o for o in occ if o not in ("sacred_month", "muharram", "rajab", "shaban", "shawwal", "mon_thu")]
@@ -201,7 +204,7 @@ def select(content, day: dt.date, hijri, mood: str | None, shuffle: int = 0,
     # hadith: mood > another strong occasion > the ayah's occasion > weak occasion > general
     other_strong = [o for o in strong if o != ayah_reason]
     weak = [o for o in occ if o not in strong and o != ayah_reason]
-    hadith_tags = (([mood] if mood else []) + other_strong
+    hadith_tags = ([m for m in (mood2, mood) if m] + other_strong
                    + ([ayah_reason] if ayah_reason in occ else []) + weak + ["general"])
     hadith_reason, hadith = "general", None
     for t in hadith_tags:
@@ -474,6 +477,9 @@ def choose_ink(levels) -> tuple[Ink, float]:
     return (DARK_INK, lift) if lift < shade else (LIGHT_INK, shade)
 
 
+CENTRES = {"left": 0.30, "centre": 0.50, "right": 0.70}  # of the text column
+
+
 def photo_background(path: Path, size, text_side="right", finish=PLAIN, light="day"):
     W, H = size
     im = Image.open(path).convert("RGB")
@@ -489,16 +495,21 @@ def photo_background(path: Path, size, text_side="right", finish=PLAIN, light="d
         im = Image.blend(im, Image.new("RGB", size), now["shade"] / 255)
 
     # One even veil centred on the text column: black behind light text, white behind dark text.
-    centre = 0.70 if text_side == "right" else 0.30
+    centre = CENTRES.get(text_side, 0.70)
     col = im.crop((int(W * (centre - 0.2)), int(H * 0.08), int(W * (centre + 0.2)), int(H * 0.92)))
     ink, alpha = choose_ink(col.convert("L").resize((40, 40), Image.BOX).tobytes())
     soft = Image.new("L", (256, 1))
     for x in range(256):
-        inward = centre - x / 255 if text_side == "right" else x / 255 - centre
+        inward = {"right": centre - x / 255, "left": x / 255 - centre}.get(text_side, abs(x / 255 - centre))
         away = min(1, max(0.0, inward - 0.20) / 0.48)  # full from the screen edge past the text, then fades out
         soft.putpixel((x, 0), int(alpha * (1 - away ** 2 * (3 - 2 * away))))
     im.paste((255, 255, 255) if ink.dark else (0, 0, 0), (0, 0), soft.resize(size, Image.BICUBIC))
     return im, ink
+
+
+def _box(over: Image.Image) -> list:
+    W, H = over.size
+    return [round(v / n, 4) for v, n in zip(over.getchannel("A").getbbox() or (0, 0, W, H), (W, H, W, H))]
 
 
 def text_shadow(img: Image.Image, over: Image.Image, dark=False):
@@ -520,7 +531,7 @@ def _ornament(draw, cx, cy, w, accent, s):
         draw.polygon(pts, outline=accent + (220,))
 
 
-def text_fonts(language, what="both"):
+def text_fonts(language, style="elegant"):
     """name -> font at a size, for the parts of the wallpaper that aren't Arabic. The Bangla letters are
     larger than the Latin ones at the same size."""
     if language == "bn":
@@ -528,9 +539,12 @@ def text_fonts(language, what="both"):
                 "small": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 1.28)),
                 "meaning": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 0.82)),
                 "hadith": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 0.82))}
+    meaning, hadith, grow = {  # the last makes them look equally large
+        "classic": ("Marcellus-Regular.ttf", "Marcellus-Regular.ttf", 0.86),
+        "modern": ("Inter-Regular.ttf", "Inter-Regular.ttf", 0.76),
+    }.get(style, ("CormorantGaramond-MediumItalic.ttf", "CormorantGaramond-Medium.ttf", 1))
     return {"label": lambda n: font("Inter-SemiBold.ttf", round(n)), "small": lambda n: font("Inter-Regular.ttf", round(n)),
-            "meaning": lambda n: font("CormorantGaramond-MediumItalic.ttf", round(n)),
-            "hadith": lambda n: font("CormorantGaramond-Medium.ttf", round(n))}
+            "meaning": lambda n: font(meaning, round(n * grow)), "hadith": lambda n: font(hadith, round(n * grow))}
 
 
 def grade_lines(d, sel, f, width):
@@ -540,7 +554,7 @@ def grade_lines(d, sel, f, width):
 def fit_text(d, sel: Selection, size):
     """Wrap the texts and find the largest scale at which the whole column fits."""
     W, H = size
-    col_w, fonts = int(W * 0.36), text_fonts(sel.language)
+    col_w, fonts = int(W * 0.36), text_fonts(sel.language, sel.font)
     for scale in (1.0, 0.92, 0.85, 0.78, 0.72, 0.66, 0.6):
         u = H / 1080 * scale
         f_lab, f_lab2, f_ref = fonts["label"](15 * u), fonts["small"](15 * u), fonts["small"](13 * u)
@@ -566,7 +580,7 @@ def fit_text(d, sel: Selection, size):
 def fit_one(d, sel: Selection, size):
     """The same for a single ayah or hadith, which gets much larger letters."""
     W, H = size
-    col_w, fonts, ayah = int(W * 0.38), text_fonts(sel.language), sel.what == "ayah"
+    col_w, fonts, ayah = int(W * 0.38), text_fonts(sel.language, sel.font), sel.what == "ayah"
     arabic = sel.ayah["arabic"] if ayah else sel.hadith.get("ar", "") if sel.hadith_arabic else ""
     for scale in (1.0, 0.92, 0.85, 0.78, 0.72, 0.66, 0.6, 0.54, 0.48):
         k = H / 1080
@@ -588,11 +602,13 @@ def fit_one(d, sel: Selection, size):
 def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
                      content=None, hijri_offset=-1, shuffle=0, background: Path | None = None,
                      text_side="right", seen=(), soft=True, what="both", short=False,
-                     language="en", hadith_arabic=True, hadith_grade=False, light="day") -> tuple[Image.Image, Selection]:
+                     language="en", hadith_arabic=True, hadith_grade=False, light="day", mood2=None,
+                     text_font="elegant") -> tuple[Image.Image, Selection]:
     content = content or load_content(language=language)
     hijri = to_hijri(day, hijri_offset)
-    sel = select(short_texts(content) if short else content, day, hijri, mood, shuffle, seen, language)
+    sel = select(short_texts(content) if short else content, day, hijri, mood, shuffle, seen, language, mood2)
     sel.what, sel.hadith_arabic, sel.hadith_grade = what, hadith_arabic, hadith_grade
+    sel.font = text_font
     W, H = size
 
     if background:
@@ -606,7 +622,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
     d = ImageDraw.Draw(over)
 
     col_w = int(W * 0.36)
-    cx = int(W * 0.70) if text_side == "right" else int(W * 0.30)
+    cx = int(W * CENTRES.get(text_side, 0.70))
 
     y = 0.0
 
@@ -645,7 +661,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
         line2 = f"{bangla_digits(day.day)} {w['months'][day.month - 1]} {bangla_digits(day.year)}"
     if sel.label:
         line2 += "  ·  " + sel.label.upper()
-    fonts = text_fonts(language)
+    fonts = text_fonts(language, text_font)
 
     if sel.what != "both":
         k, total, f_ar, f_text, ar_lines, lines, lh_ar, lh_text, gap, grade = fit_one(d, sel, size)
@@ -671,6 +687,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
         for ln in grade:
             y += 28 * k
             centered(ln, f_lab2, accent + (230,), 2.1 * k)
+        sel.box = _box(over)
         text_shadow(img, over, ink.dark)
         img.alpha_composite(over)
         return img.convert("RGB"), sel
@@ -702,10 +719,11 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
     _ornament(d, cx, y + 7 * u, col_w * 0.42, accent, int(7 * u))
     y += 14 * u + gap * 1.1
 
-    head, of_mood = "HADITH", (sel.mood or "").upper()
+    about = sel.hadith_reason if sel.mood and sel.hadith_reason in (sel.mood, mood2) else None
+    head, of_mood = "HADITH", (about or "").upper()
     if language == "bn":
-        head, of_mood = bangla_words()["hadith"], bangla_words()["labels"].get(sel.mood)
-    centered(head + (f"  ·  {of_mood}" if sel.mood and sel.hadith_reason == sel.mood else ""),
+        head, of_mood = bangla_words()["hadith"], bangla_words()["labels"].get(about)
+    centered(head + (f"  ·  {of_mood}" if of_mood else ""),
              f_lab, accent + (230,), trk)
     y += f_ref.size * 1.8
     for ln in had_lines:
@@ -717,6 +735,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
         y += f_ref.size * 1.7
         centered(ln, f_ref, accent + (230,), trk * 0.8)
 
+    sel.box = _box(over)
     text_shadow(img, over, ink.dark)
     img.alpha_composite(over)
     return img.convert("RGB"), sel
