@@ -84,7 +84,7 @@ tap "Dhaka, .*Bangladesh"; sleep 6
 look | grep -q 'name="now"' && ok "weather for a chosen city" || fail "weather: $(look)"
 tap "Next prayer"; sleep 1; look | grep -q 'name="prayer" value="true"' && ok "the next prayer" || fail "prayer: $(look)"
 tap "Sehri and iftar"; sleep 1; tap "Every day"; sleep 1; look | grep -q '"fasting">always' && ok "sehri and iftar" || fail "fasting: $(look)"
-tap "Days to Ramadan"; sleep 1; shot 17-prayer
+shot 17-prayer; adb shell input swipe 500 1800 500 1200 400; sleep 2; tap "Days to Ramadan"; sleep 1
 adb shell input swipe 500 1800 500 300 300; sleep 1; adb shell input swipe 500 1800 500 300 300; sleep 2; shot 17-widget-options
 tap "Gold"; tap "Clear"; sleep 1; look | grep -q '"colour">gold' && ok "its look can be changed" || fail "look: $(look)"
 adb shell input swipe 500 600 500 1900 200; sleep 1; adb shell input swipe 500 600 500 1900 200; sleep 4; shot 18-widget-styled
