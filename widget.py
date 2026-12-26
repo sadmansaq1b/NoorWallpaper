@@ -137,10 +137,11 @@ def lines_of(piece: str, look, now: dt.datetime, hijri_offset: int, weather: dic
 KINDS = {"huge": (0, 92, 26), "large": (0, 66, 20), "head": (1, 25, 13), "line": (2, 20, 12), "small": (2, 15.5, 10)}
 
 
-def draw(lines: list[tuple], look, k: float, side="l", colour=None) -> tuple[Image.Image, tuple]:
+def draw(lines: list[tuple], look, k: float, side="l", colour=None, haze=.6) -> tuple[Image.Image, tuple]:
     """The lines as an RGBA picture, and where the letters themselves are in it: (left, top, right, bottom).
     side is "l", "c" or "r". Every line is set by its visible edge, not by the empty space fonts keep
-    around letters, so that pieces above each other line up exactly. k is 1 on a screen 1080 pixels high."""
+    around letters, so that pieces above each other line up exactly. k is 1 on a screen 1080 pixels high.
+    haze is how much help the letters need from what is behind them, from 0 to 1."""
     k *= SIZES.get(look["size"], 1)
     strong = colour or COLOURS.get(look["colour"]) or COLOURS["cream"]
     files = FONTS.get(look["font"], FONTS["elegant"])
@@ -172,9 +173,9 @@ def draw(lines: list[tuple], look, k: float, side="l", colour=None) -> tuple[Ima
         part.paste(mask, (round(x), round(y) - top))
         letters = ImageChops.lighter(letters, part.point(lambda v, a=alpha: v * a // 255))
         y += base - top
-    # A faint, wide shadow, or glow behind dark letters, keeps them readable without a box
+    # A faint, wide haze at most, and none where the colour of the letters is enough
     dark = sum(strong) < 300
-    shade = letters.filter(ImageFilter.GaussianBlur(9 * k)).point(lambda v: 2 + min(92, round(v * 1.1)))
+    shade = letters.filter(ImageFilter.GaussianBlur(9 * k)).point(lambda v: 2 + min(round(42 * haze), round(v * .5 * haze)))
     out = Image.new("RGBA", out.size, (*((255, 252, 245) if dark else (8, 12, 22)), 0))
     out.putalpha(shade)  # never quite 0, so that the whole piece can be taken with the mouse
     over = Image.new("RGBA", out.size, (*strong, 0))
@@ -287,18 +288,31 @@ class Scene:
             sizes[p] = (box[2] - box[0], box[3] - box[1])
         self.places = arrange(sizes, look, area, k, self.text_box)
         self.pictures, self.boxes = {}, {}
+        colours = self.colours(behind, screen, sizes) if look["colour"] == "auto" and behind else {}
         for p, (x, y) in self.places.items():
             w, h = sizes[p]
-            colour = None
-            if look["colour"] == "auto" and behind:  # dark letters where the wallpaper is bright
-                r = [v * n / s for v, n, s in zip((x, y, x + w, y + h), behind.size * 2, screen * 2)]
-                r = [max(0, int(r[0])), max(0, int(r[1])), int(r[2]) + 1, int(r[3]) + 1]
-                light = sorted(behind.crop(r).convert("L").resize((12, 6), Image.BOX).tobytes())
-                colour = COLOURS["night"] if light[len(light) // 4] > 150 else COLOURS["cream"]
+            colour, haze = colours.get(p, (None, .6))
             side = self.side(x, w)
-            pic, box = draw(self.lines[p], look, k * zoom, side, colour)
+            pic, box = draw(self.lines[p], look, k * zoom, side, colour, haze)
             self.boxes[p] = box
             self.pictures[p] = (pic, (x - box[0], y - box[1]))
+
+    def colours(self, behind, screen, sizes) -> dict[str, tuple]:
+        """Cream or a deep blue for each piece, by what is behind it. All get the one that suits most of them,
+        except where the other stands out clearly better. With it, how much haze it needs."""
+        light, dark, found = COLOURS["cream"], COLOURS["night"], {}
+        for p, (x, y) in self.places.items():
+            r = [v * n / s for v, n, s in zip((x, y, x + sizes[p][0], y + sizes[p][1]), behind.size * 2, screen * 2)]
+            part = behind.crop((max(0, int(r[0])), max(0, int(r[1])), int(r[2]) + 1, int(r[3]) + 1)).convert("RGB").resize((12, 6), Image.BOX)
+            data = part.tobytes()
+            levels = sorted(core.luminance(data[i:i + 3]) for i in range(0, len(data), 3))
+            found[p] = (core.contrast(core.luminance(light), levels[-8]), core.contrast(core.luminance(dark), levels[7]))
+        main = sum(d for _, d in found.values()) > sum(c for c, _ in found.values())
+        out = {}
+        for p, (c, d) in found.items():
+            deep = not (c > 1.3 * d and d < 4.5) if main else d > 1.3 * c and c < 4.5
+            out[p] = (dark, max(0, min(1, (5 - d) / 3))) if deep else (light, max(0, min(1, (5 - c) / 3)))
+        return out
 
     def slot_at(self, piece, x, y) -> str:
         """The place nearest to this piece if the corner of its picture is at x, y."""

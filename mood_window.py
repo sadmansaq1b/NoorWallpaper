@@ -13,10 +13,11 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog
 
-from PIL import Image, ImageDraw, ImageOps, ImageTk
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps, ImageTk
 
 import desktop
 import engine
+import library
 from icons import icon
 
 ROOT = Path(__file__).resolve().parent
@@ -53,6 +54,24 @@ LABELS = {
     "unmotivated": "Unmotivated", "overwhelmed": "Overwhelmed",
     "rizq": "Worried about rizq", "grateful": "Grateful", "hopeful": "Hopeful", "driven": "Driven",
 }
+
+
+def _curve(*p, steps=24):
+    """Points along cubic curves: the first point, then three for each curve."""
+    out = [p[0]]
+    for a, b, c, d in ((p[i], *p[i + 1:i + 4]) for i in range(0, len(p) - 1, 3)):
+        out += [tuple((1 - t) ** 3 * a[n] + 3 * (1 - t) ** 2 * t * b[n] + 3 * (1 - t) * t * t * c[n] + t ** 3 * d[n] for n in (0, 1))
+                for t in (i / steps for i in range(1, steps + 1))]
+    return out
+
+
+SIGN = (  # the letter and the diamond of docs/logo.svg, in a square of 120
+    [(14.43, 45.02), (14.43, 85.02), (25.57, 74.98), (25.57, 34.98)],
+    _curve((14.43, 61.02), (16.97, 56.44), (20.42, 52.31), (24.16, 49.08)) + _curve((35.30, 39.04), (31.57, 42.27), (28.12, 46.40), (25.57, 50.98)),
+    _curve((23.11, 50.02), (34.22, 39.75), (48.43, 37.32), (48.43, 55.02), (48.43, 91.02), (86.67, 104.61), (102.50, 57.70))
+    + _curve((99.50, 56.30), (81.33, 91.39), (59.57, 80.98), (59.57, 44.98), (59.57, 27.28), (45.36, 29.72), (34.25, 39.98)),
+    [(78, 36.5), (87.5, 46), (78, 55.5), (68.5, 46)],
+)
 DOTS = {"blue": "#5b8fc7", "teal": "#3f9f9b", "green": "#64985f", "gold": "#dcab4c", "rose": "#e09aa2", "violet": "#8f78bf",
         "grey": "#a5aab2"}
 FEELS = {"quiet": "Quiet", "bright": "Bright", "dark": "Dark", "nature": "Nature", "mosques": "Mosques"}
@@ -121,8 +140,9 @@ class App:
         self.turn = 0  # goes up with every page, so late work for an old one is dropped
         self.weather_asked = None
         self.view, self.query, self.place, self.tab = "both", "", 0, "wallpaper"
+        self.filters, self.order = {}, "new"  # what narrows the wallpapers down, and how they are sorted
         self.list: list[Path] = []  # the wallpapers that a preview goes through
-        self.hero = (None, None)  # the last drawn one, and what it shows
+        self.hero = (None, None, None)  # what the last drawn one shows, the picture, and a tiny one
         self.full = None
         self.body = None
         self.build()
@@ -198,7 +218,7 @@ class App:
         self.body = None
         self.images.clear()
         self.photos.clear()
-        self.hero = (None, None)
+        self.hero = (None, None, None)
         root.configure(bg=NIGHT)
         side = tk.Frame(root, bg=SIDE, width=self.px(SIDE_W))
         side.pack(side="left", fill="y")
@@ -476,15 +496,22 @@ class App:
         """Today's wallpaper, drawn for this shape, with its name and what can be done with it."""
         self.showing = self._stamp()
         photo = engine.find_photo(self.cfg, self.state.get("bg"))
-        side = {"left": "right", "centre": None}.get(self.cfg["text_side"], "left")  # across from the text
+        at = (self.state.get("text_box") or [.6, 0, .8, 1])[0]
+        side = "right" if at < .2 else "left"  # across from the text
         view = tk.Canvas(page, width=W, height=H, bg=NIGHT, highlightthickness=0, bd=0)
         view.pack(side="top")
         view.create_image(0, 0, anchor="nw", tags="back")
         what = (self.showing, str(photo), W, H)
 
         def show(im):
-            self.hero = (what, ImageTk.PhotoImage(self._round(self.shade(im, side or "left", 200, .75), 20, NIGHT)))
+            self.hero = (what, ImageTk.PhotoImage(self._round(im, 20, NIGHT)), im.resize((64, 36)))
             view.itemconfigure("back", image=self.hero[1])
+            name_colour()
+        def name_colour():
+            if small := self.hero[2]:
+                x = 0 if side == "left" else 38
+                levels = sorted(small.crop((x, 26, x + 26, 32)).convert("L").tobytes())
+                view.itemconfigure("name", fill=CREAM if levels[len(levels) // 2] < 135 else INK)
         if self.hero[0] == what:
             view.itemconfigure("back", image=self.hero[1])
         else:
@@ -492,7 +519,7 @@ class App:
                 show(self.cut(photo or engine.current_image(), W, H))
             except (OSError, AttributeError, TypeError):  # none yet, or being written this moment
                 view.itemconfigure("back", image=self.shape(W, H, CARD, radius=20))
-            self.hero = (None, self.hero[1])
+            self.hero = (None, *self.hero[1:])
             if self.showing:
                 turn, st, cfg = self.turn, dict(self.state), self.cfg
 
@@ -507,11 +534,12 @@ class App:
         first = self.measure("Shuffle", 14, self.bold) + 60
         x = m if side != "right" else W / self.k - m - first - (r + gap) * (len(buttons) - (0 if photo else 1))
         y = H / self.k - m - r
-        if photo and side:
+        if photo:
             a = engine.about(photo)
-            view.create_text(self.px(x), self.px(y - 40), text=a.get("name", "Your own photo"), font=self.font(36, self.serif), fill=CREAM, anchor="sw")
+            view.create_text(self.px(x), self.px(y - 40), text=a.get("name", "Your own photo"), font=self.font(36, self.serif), fill=CREAM, anchor="sw", tags="name")
             view.create_text(self.px(x + 1), self.px(y - 18), text=f"{a['kind']}  ·  {a['by']}" if a and a["by"] != "Unknown" else a.get("kind", "From your photos"),
-                             font=self.font(13), fill="#d9d6cd", anchor="sw")
+                             font=self.font(13), fill=CREAM, anchor="sw", tags="name")
+            name_colour()
         for i, (pic, words, cmd) in enumerate(buttons):
             w = first if i == 0 else r
             self.spot(view, x, y, w, r, pic, words, cmd, gold=i == 0)
@@ -553,23 +581,40 @@ class App:
     # wallpapers
     def _wallpapers(self, page):
         head = tk.Frame(page, bg=NIGHT)
-        head.pack(fill="x", pady=(0, self.px(14)))
+        head.pack(fill="x", pady=(0, self.px(12)))
         self.label(head, "Wallpapers", 34, font=self.serif).pack(side="left")
         box, field = self.entry(head, 290, 40, self.query, "Search: sea, blue, Madinah…")
         box.pack(side="right", anchor="s")
         row = tk.Frame(page, bg=NIGHT)
-        row.pack(fill="x", pady=(0, self.px(12)))
+        row.pack(fill="x", pady=(0, self.px(8)))
         for key, name in (("both", "All"), ("favourites", "Favourites"), ("mine", "My photos")):
             self.button(row, name, lambda k=key: self.look_at(k), None, 34, on=self.view == key and not self.query, size=13, radius=17
                         ).pack(side="left", padx=(0, self.px(8)))
-        if name := self.group_name(self.view):
-            self.button(row, name, lambda: self.look_at("both"), None, 34, on=True, size=13, radius=17).pack(side="left")
+        if name := library.title(self.view):
+            self.button(row, name + "  ×", lambda: self.look_at("both"), None, 34, on=True, size=13, radius=17).pack(side="left")
         self.button(row, "Add photos", self.add_photos, 138, 34, pic="add", size=13, radius=17).pack(side="right")
-        if self.cfg["photos"] == self.view:
+        which = self.which()
+        if self.cfg["photos"] == which:
             self.label(row, "Your daily wallpaper comes from these", 13, GOLD).pack(side="right", padx=(0, self.px(14)))
-        elif not self.query and engine.photos_in(self.cfg, self.view):
-            self.button(row, "Use these every day", lambda: self.choose_source(self.view), None, 34, size=13, radius=17, fg=GOLD
+        elif which and not self.query and engine.photos_in(self.cfg, which):
+            self.button(row, "Use these every day", lambda: self.choose_source(which), None, 34, size=13, radius=17, fg=GOLD
                         ).pack(side="right", padx=(0, self.px(8)))
+        row = tk.Frame(page, bg=NIGHT)
+        row.pack(fill="x", pady=(0, self.px(12)))
+        for c in library.COLOURS:
+            on = self.filters.get("colour") == c
+            b = tk.Label(row, image=self.dot(c, on), bg=NIGHT, bd=0, cursor="hand2")
+            b.bind("<Button-1>", lambda e, c=c, on=on: self.narrow(colour=None if on else c))
+            b.pack(side="left", padx=(0, self.px(4)))
+        for group, word, names in (("time", "Any time of day", library.TIMES), ("feel", "Any feel", library.GROUPS["feel"]), ("order", "", library.ORDERS)):
+            now = self.order if group == "order" else self.filters.get(group)
+            options = {k: v if group == "order" else v[0] for k, v in names.items()}
+            b = self.button(row, (options[now] if now else word) + "  ▾", lambda: None, None, 30, size=12, radius=15,
+                            fg=GOLD if now and now != "new" else MUTED)
+            b.bind("<Button-1>", lambda e, b=b, g=group, w=word, o=options, n=now: self.choices(b, g, {**({None: w} if w else {}), **o}, n))
+            b.pack(side="right" if group == "order" else "left", padx=(self.px(8), 0))
+        if self.filters:
+            self.button(row, "Clear", lambda: self.narrow(colour=None, time=None, feel=None), None, 30, size=12, radius=15).pack(side="left", padx=(self.px(8), 0))
         rest = tk.Frame(page, bg=NIGHT)
         rest.pack(fill="both", expand=True)
         rest.pack_propagate(False)
@@ -594,14 +639,61 @@ class App:
             field.icursor("end")
         self.keys["Return"] = lambda: None
 
-    @staticmethod
-    def group_name(view):
-        group, _, name = view.partition(":")
-        return {"kind": engine.KINDS, "set": engine.SETS}.get(group, {}).get(name)
+    def choices(self, at, group, options, now):
+        """A small menu under a button."""
+        menu, self.chosen = self.menu(), tk.StringVar(value=now or "")
+        for key, name in options.items():
+            menu.add_radiobutton(label=name, variable=self.chosen, value=key or "", command=lambda k=key: self.narrow(**{group: k}))
+        menu.tk_popup(at.winfo_rootx(), at.winfo_rooty() + at.winfo_height())
+
+    def narrow(self, order=None, **new):
+        self.order = order or self.order
+        self.filters = {k: v for k, v in {**self.filters, **new}.items() if v}
+        self.place = 0
+        self.again()
+
+    def which(self) -> str | None:
+        """What is listed, as config.json has it. None for what can't be a daily source."""
+        narrowed = [f"{k}:{v}" for k, v in sorted(self.filters.items())]
+        if self.view in ("favourites", "mine"):
+            return None if narrowed else self.view
+        return "+".join(([self.view] if ":" in self.view else []) + narrowed) or "both"
+
+    def listed(self) -> list[Path]:
+        entry = lambda p: engine.catalog().get(p.stem)  # noqa: E731
+        photos = engine.search(self.cfg, self.query) if self.query else engine.photos_in(self.cfg, self.which() or self.view)
+        if self.filters and (self.query or not self.which()):
+            photos = [p for p in photos if entry(p) and library.belongs(entry(p), "+".join(f"{k}:{v}" for k, v in self.filters.items()))]
+        if self.order == "new" and (self.query or self.view in ("favourites", "mine") or self.view.startswith("like:")):
+            return photos  # these have an order of their own
+        return library.ordered(photos, self.order, entry)
+
+    def _shelves(self, photos):
+        """The rows of the first page: (heading, how many side by side, shape, tiles). A tile is (cover, name, about, group, badge)."""
+        pick, used = random.Random(dt.date.today().isoformat()), set()  # other covers every day
+        hour, day = library.hour_now(dt.datetime.now(), self.cfg["widget"]["city"]), library.day_now(dt.date.today(), int(self.cfg["hijri_offset"]))
+        entry = engine.catalog()
+
+        def tiles(groups, now=None):
+            out = []
+            for which in sorted(groups, key=lambda g: g != now):
+                some = [p for p in photos if p.stem in entry and library.belongs(entry[p.stem], which)]
+                if some:
+                    good = [p for p in some if "cover" in entry[p.stem]["look"]] or some
+                    cover = pick.choice([p for p in good if p not in used] or good)
+                    used.add(cover)
+                    group, _, name = which.partition(":")
+                    name, about, _ = library.GROUPS[group][name]
+                    out.append((cover, name, about, which, now == which and ("Today" if group == "day" else "For now")))
+            return out
+        return (("For this moment", 4, "wide", tiles([f"hour:{k}" for k in library.HOURS], f"hour:{hour}")),
+                ("Categories", 8 if self.wide < 1500 else 16, "sign", tiles(library.CATEGORIES)),
+                ("Collections", 4 if self.wide < 1500 else 6, "wide", tiles([f"set:{k}" for k in library.SETS if f"set:{k}" not in library.CATEGORIES])),
+                ("Days of the year", len(library.DAYS), "small", tiles([f"day:{k}" for k in library.DAYS], f"day:{day}")))
 
     def _grid(self, page, take_keys=True):
         """Collections and categories to go into, then the wallpapers. Pictures are read as they come into sight."""
-        self.list = photos = engine.search(self.cfg, self.query) if self.query else engine.photos_in(self.cfg, self.view)
+        self.list = photos = self.listed()
         if not photos:
             self.label(page, "Nothing like that here. Try a place, a colour or a feeling." if self.query else
                        "Click the heart on a wallpaper to keep it here." if self.view == "favourites" else
@@ -611,36 +703,37 @@ class App:
         view = tk.Canvas(page, bg=NIGHT, highlightthickness=0, bd=0)
         view.pack(fill="both", expand=True)
         W, gap = self.px(self.wide), self.px(12)
-        cells, y = [], 0  # (x, y, w, h, photo, words, the view it opens)
+        cells, y = [], 0  # (x, y, w, h, photo, name, the view it opens, about, shape, badge)
 
         def words(text, y):
             view.create_text(0, y, text=text, anchor="nw", fill=TEXT, font=self.font(15, self.bold))
             return y + self.px(32)
 
-        def row(tiles, across, high, y):
-            for i, (photo, name, opens) in enumerate(tiles):
+        def row(tiles, across, high, y, shape="wide", foot=0):
+            for i, (photo, name, about, opens, badge) in enumerate(tiles):
                 n = i % across
                 x0, x1 = round((W + gap) * n / across), round((W + gap) * (n + 1) / across) - gap
-                cells.append((x0, y + i // across * (high + gap), x1 - x0, high, photo, name, opens))
-            return y + (len(tiles) + across - 1) // across * (high + gap)
-        if self.view == "both" and not self.query:
-            pick = random.Random(dt.date.today().isoformat())  # other covers every day
-            for text, group, names, across, high in (("Collections", "set", engine.SETS, 4, 118),
-                                                     ("Categories", "kind", engine.KINDS, 7 if self.wide < 1180 else 13, 74)):
-                tiles = [(pick.choice(some), name, f"{group}:{k}") for k, name in names.items()
-                         if (some := [p for p in photos if (engine.kind_of(p) == k if group == "kind" else engine.in_set(p, k))])]
-                y = row(tiles, across, self.px(high), words(text, y)) + self.px(14)
-        if self.view != "both" or self.query:
+                cells.append((x0, y + i // across * (high + foot + gap), x1 - x0, high, photo, name, opens, about, shape, badge))
+            return y + (len(tiles) + across - 1) // across * (high + foot + gap)
+        if self.view == "both" and not self.query and not self.filters:
+            for text, across, shape, tiles in self._shelves(photos):
+                w = (W + gap) / across - gap
+                high, foot = {"wide": (w * .52, 44), "sign": (w, 26), "small": (w * .62, 26)}[shape]
+                y = row(tiles, across, round(high), words(text, y), shape, self.px(foot)) + self.px(16)
+        if self.view != "both" or self.query or self.filters:
             y = words(f"{len(photos)} wallpaper{'s' * (len(photos) != 1)}", y)
         else:
             y = words(f"All {len(photos)}", y)
         across = max(3, int(self.wide // 232))
         own_from = len(cells)
-        y = row([(p, None, None) for p in photos], across, round((W + gap) / across * .6), y)
+        y = row([(p, None, None, None, None) for p in photos], across, round((W + gap) / across * .6), y)
         liked, own = set(engine.favourites(self.cfg)), set(engine.my_photos(self.cfg))
         view.configure(scrollregion=(0, 0, W, y), yscrollincrement=self.px(40))
         seen, turn, waiting, reading = set(), self.turn, [], {}
         R = self.px(32)
+
+        def blank(w, h, shape):
+            return self.shape(w, h, CARD, radius=24 if shape == "sign" else 16)
 
         def heart(i):
             x, y, w, _, photo, *_ = cells[i]
@@ -649,28 +742,29 @@ class App:
                 view.create_image(x + w - R - self.px(2), y + self.px(2), image=self.heart(R, True), anchor="nw", tags=f"heart{i}")
 
         def key_of(i):
-            _, _, w, h, photo, name, _ = cells[i]
-            return (str(photo), w, h, bool(name))
+            _, _, w, h, photo, _, _, _, shape, _ = cells[i]
+            return (str(photo), w, h, shape)
 
         def show(i, im=None):
-            x, y, w, h, photo, name, _ = cells[i]
+            x, y, w, h, photo, name, _, about, shape, badge = cells[i]
             if im:
                 self.photos[key_of(i)] = ImageTk.PhotoImage(im)
-            view.itemconfigure(f"photo{i}", image=self.photos.get(key_of(i)) or self.shape(w, h, CARD, radius=16))
+            view.itemconfigure(f"photo{i}", image=self.photos.get(key_of(i)) or blank(w, h, shape))
+            if badge:
+                view.create_image(x + self.px(10), y + self.px(10), anchor="nw", image=self.badge(badge))
             if name:
-                view.create_text(x + self.px(14), y + h - self.px(12), text=name, anchor="sw", fill=CREAM,
-                                 font=self.font(14 if h > self.px(90) else 12, self.bold), width=w - self.px(20))
+                pass
             elif photo in own and (m := engine.mood_of(photo)):
                 view.create_text(x + self.px(12), y + h - self.px(10), text=LABELS[m], anchor="sw", fill=CREAM, font=self.font(12, self.bold))
             heart(i)
 
         def read(i):  # on another thread, so nothing of the window may be touched here
-            _, _, w, h, photo, name, _ = cells[i]
+            _, _, w, h, photo, _, _, _, shape, _ = cells[i]
             try:
                 im = self.cut(photo, w, h)
-                if name or (photo in own and engine.mood_of(photo)):
-                    self.shade(im, None, 200, .8)
-                reading[i] = self._round(im, 16, NIGHT)
+                if photo in own and engine.mood_of(photo):
+                    self.shade(im, None, 200, .4)
+                reading[i] = self._sign(im, NIGHT) if shape == "sign" else self._round(im, 16, NIGHT)
             except Exception:  # not a picture after all, or gone
                 reading[i] = False
 
@@ -713,7 +807,7 @@ class App:
             """The cell under the mouse, and whether the mouse is on its heart."""
             x, y = e.x, view.canvasy(e.y)
             for i, (cx, cy, w, h, *_) in enumerate(cells):
-                if cx <= x < cx + w and cy <= y < cy + h:
+                if cx <= x < cx + w and cy <= y < cy + h + (self.px(26) if i < own_from else 0):
                     return i, i >= own_from and x > cx + w - R - self.px(4) and y < cy + R + self.px(4)
             return None, False
 
@@ -748,15 +842,54 @@ class App:
         view.bind("<Leave>", lambda e: view.delete("over"))
         view.bind("<Button-1>", click)
         view.bind("<Button-2>" if sys.platform == "darwin" else "<Button-3>", right_click)
-        for i, (x, cy, w, h, *_) in enumerate(cells):
-            view.create_image(x, cy, image=self.shape(w, h, CARD, radius=16), anchor="nw", tags=f"photo{i}")
+        for i, (x, cy, w, h, _, name, _, about, shape, _) in enumerate(cells):
+            view.create_image(x, cy, image=blank(w, h, shape), anchor="nw", tags=f"photo{i}")
+            if name and shape == "wide":
+                view.create_text(x + self.px(2), cy + h + self.px(7), text=name, anchor="nw", fill=TEXT, font=self.font(13, self.bold))
+                view.create_text(x + self.px(2), cy + h + self.px(25), text=about, anchor="nw", fill=MUTED, font=self.font(11))
+            elif name:
+                size = next((n for n in (12, 11, 10) if self.measure(name, n) * self.k <= w + gap * .8), 9)
+                view.create_text(x + w / 2, cy + h + self.px(6), text=name, anchor="n", fill=TEXT, font=self.font(size))
         view.yview_moveto(self.place)
         page.update_idletasks()
         fill()
 
     def look_at(self, which):
-        self.view, self.query, self.place = which, "", 0
-        self.again()
+        self.view, self.query, self.place, self.filters = which, "", 0, {}
+        self.go("wallpapers")
+
+    def _sign(self, im, behind):
+        """A picture in the shape of Noor's sign: clear inside the letter and its diamond, faint around them."""
+        w, h = im.size
+        if ("sign", w, h) not in self.images:
+            n = 3 * min(w, h)
+            shapes = Image.new("L", (n, n))
+            d = ImageDraw.Draw(shapes)
+            for path in SIGN:
+                d.polygon([(x * n / 120, y * n / 120) for x, y in path], fill=255)
+            shapes = shapes.crop(shapes.getbbox())
+            wide = round(w * 3 * .86)
+            shapes = shapes.resize((wide, round(shapes.height * wide / shapes.width)), Image.LANCZOS)
+            mask = Image.new("L", (w * 3, h * 3))
+            mask.paste(shapes, ((w * 3 - wide) // 2, (h * 3 - shapes.height) // 2))
+            self.images["sign", w, h] = mask.resize((w, h), Image.LANCZOS)
+        faint = Image.blend(im, Image.new("RGB", im.size, CARD), .68)
+        light = sorted(im.convert("L").resize((16, 16), Image.BOX).tobytes())[160]
+        im = ImageEnhance.Color(ImageEnhance.Brightness(im).enhance(max(1, min(3.2, 185 / max(light, 1))))).enhance(1.12)
+        faint.paste(im, (0, 0), self.images["sign", w, h])
+        return self._round(faint, 24, behind)
+
+    def badge(self, text):
+        key = ("badge", text, GOLD)
+        if key not in self.images:
+            w, h = self.px(self.measure(text, 11, self.bold) + 18), self.px(22)
+            im = Image.new("RGBA", (w * 4, h * 4))
+            ImageDraw.Draw(im).rounded_rectangle([0, 0, w * 4 - 1, h * 4 - 1], h * 2, fill=GOLD)
+            im = im.resize((w, h), Image.LANCZOS)
+            f = ImageFont.truetype(str(ROOT / "fonts" / "Inter-SemiBold.ttf"), self.px(11))
+            ImageDraw.Draw(im).text((w / 2, h / 2), text, font=f, fill=ON, anchor="mm")
+            self.images[key] = ImageTk.PhotoImage(im)
+        return self.images[key]
 
     def heart(self, size, on):
         """A heart to put on a photo, on a dark round spot."""
@@ -816,6 +949,8 @@ class App:
         self.button(foot, "Full screen", lambda: self.full_screen(i), 116, 42, radius=21).pack(side="right", padx=self.px(8))
         liked = photo in engine.favourites(self.cfg)
         self.button(foot, "Favourite", lambda: (self.like(photo), self.again()), 132, 42, pic="heart", radius=21, fg=GOLD if liked else None).pack(side="right")
+        if about:
+            self.button(foot, "More like it", lambda: self.look_at(f"like:{photo.stem}"), 118, 42, radius=21).pack(side="right", padx=(0, self.px(8)))
         if own:
             b = self.button(foot, "Remove", lambda: self.remove_photo(photo), 92, 42, radius=21, fg=MUTED)
             b.pack(side="right", padx=(0, self.px(8)))
@@ -913,7 +1048,10 @@ class App:
         stage.pack(side="left", anchor="n")
         self._stage(stage, W, H)
 
-        rows = [("Clock", look["time"], lambda: self.look(time=not look["time"])), ("Date", look["date"], lambda: self.look(date=not look["date"])),
+        hadith = self.cfg["show"] == "both"
+        rows = [("Hadith below the ayah", hadith, lambda: self.setting(show="ayah" if hadith else "both")),
+                ("Clock", look["time"], lambda: self.look(time=not look["time"])),
+                ("Date", look["date"], lambda: self.look(date=not look["date"])),
                 ("Hijri date", look["hijri"], lambda: self.look(hijri=not look["hijri"])),
                 ("Next prayer", "prayer" in here, lambda: need_city(prayer="prayer" not in here)),
                 ("Sehri and iftar", "fasting" in here, lambda: need_city(fasting="off" if "fasting" in here else "always")),
@@ -1077,11 +1215,11 @@ class App:
         offsets = sorted({-2, -1, 0, 1} | {int(cfg["hijri_offset"])})
         if self.tab == "wallpaper":
             rows = [
-                ("Each day", "Both, or an ayah one day and a hadith the next",
-                 ("show", {"both": "Both", "turns": "By turns", "ayah": "Ayah", "hadith": "Hadith"}, 340)),
+                ("Each day", "An ayah alone, or with a hadith below it",
+                 ("show", {"ayah": "Ayah", "both": "Ayah and hadith", "turns": "By turns", "hadith": "Hadith"}, 440)),
                 ("Language", "The published translations, with the Arabic as always", ("language", {"en": "English", "bn": "বাংলা"}, 180)),
-                ("Letters", "For the English text", ("text_font", {"elegant": "Elegant", "classic": "Classic", "modern": "Modern"}, 270)),
-                ("Text on the", "Your icons and widgets stay clear of it", ("text_side", {"left": "Left", "centre": "Centre", "right": "Right"}, 270)),
+                ("Letters", "For the English text", ("text_font", {"modern": "Modern", "elegant": "Elegant", "classic": "Classic"}, 270)),
+                ("Text on the", "Your icons and widgets stay clear of it", ("text_side", {"auto": "Auto", "left": "Left", "centre": "Centre", "right": "Right"}, 340)),
                 ("Short texts only", "Easier to read at a glance", ("long_texts", None, 0)),
                 ("Arabic for hadith", "When a hadith is alone on the wallpaper", ("hadith_arabic", None, 0)),
                 ("Hadith grade", "How authentic it is, such as sahih, below its reference", ("hadith_grade", None, 0)),

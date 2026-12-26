@@ -5,6 +5,7 @@ Windows glue (set wallpaper, startup, mood picker, daemon) lives elsewhere.
 """
 from __future__ import annotations
 
+import colorsys
 import datetime as dt
 import functools
 import json
@@ -169,7 +170,7 @@ class Selection:
     language: str = "en"
     hadith_arabic: bool = True  # above a hadith that is alone, where there is room for it
     hadith_grade: bool = False  # how authentic it is, below its reference
-    font: str = "elegant"  # of the English: "elegant", "classic" or "modern"
+    font: str = "modern"  # of the English: "elegant", "classic" or "modern"
     box: list | None = None  # where the text is, in parts of the screen: left, top, right, bottom
 
     @property
@@ -299,7 +300,8 @@ def draw_latin(draw, layer, xy, s, f, fill):
     """The Latin fonts have no ready-made ā ī ū ḥ, only separate marks. HarfBuzz puts the
     marks in place, so lines with such letters go through it; the rest use Pillow."""
     if _unmarked(s) == s:
-        draw.text(xy, s, font=f, fill=fill)
+        thin = "Cormorant" in str(f.path)  # its hairlines get lost on a photo
+        draw.text(xy, s, font=f, fill=fill, stroke_width=f.size / 90 if thin else 0, stroke_fill=fill)
     else:
         arfont(Path(f.path).name, f.size).draw(layer, *xy, s, fill)
 
@@ -402,32 +404,32 @@ def generated_background(size, seed):
     gx, gy, gr = int(W * 0.70), int(H * 0.48), int(H * 0.55)
     gd.ellipse([gx - gr, gy - gr, gx + gr, gy + gr], fill=accent + (34,))
     img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(H // 6)))
-    return img.convert("RGB"), replace(LIGHT_INK, accent=accent)
+    return img.convert("RGB"), accent
 
 
 # How a photo is softened for a mood: the photo should answer the feeling, not mirror it.
 #   glow      0-1, how much of a blurred copy is mixed in (takes the hard edges off)
 #   contrast  below 1 is gentler
-#   colour    above 1 is richer, so pastels survive the shading
+#   colour    above 1 is richer
 #   tint      a colour the light leans towards, and how far (0-1)
-#   shade     darkness (0-255) laid over the whole photo; less feels lighter
+# Nothing here darkens the photo: the text takes its colour from it instead (see Tones).
 FINISH = {
-    "anxious":     dict(glow=0.55, contrast=0.88, colour=1.30, tint=((255, 226, 208), 0.10), shade=8),   # held, warm, quiet
-    "sad":         dict(glow=0.45, contrast=0.92, colour=1.20, tint=((255, 220, 182), 0.13), shade=10),  # warm light
-    "lonely":      dict(glow=0.35, contrast=0.94, colour=1.20, tint=((255, 212, 168), 0.10), shade=8),   # a lamp left on
-    "overwhelmed": dict(glow=0.55, contrast=0.86, colour=1.20, tint=((248, 236, 226), 0.08), shade=10),  # empty and still
-    "angry":       dict(glow=0.30, contrast=0.90, colour=1.10, tint=((200, 228, 230), 0.12), shade=20),  # cool water
-    "grateful":    dict(glow=0.22, contrast=0.96, colour=1.05, tint=((255, 226, 190), 0.06), shade=30),
-    "hopeful":     dict(glow=0.22, contrast=0.98, colour=1.05, tint=((255, 220, 176), 0.06), shade=30),
+    "anxious":     dict(glow=0.55, contrast=0.88, colour=1.30, tint=((255, 226, 208), 0.10)),   # held, warm, quiet
+    "sad":         dict(glow=0.45, contrast=0.92, colour=1.20, tint=((255, 220, 182), 0.13)),  # warm light
+    "lonely":      dict(glow=0.35, contrast=0.94, colour=1.20, tint=((255, 212, 168), 0.10)),   # a lamp left on
+    "overwhelmed": dict(glow=0.55, contrast=0.86, colour=1.20, tint=((248, 236, 226), 0.08)),  # empty and still
+    "angry":       dict(glow=0.30, contrast=0.90, colour=1.10, tint=((200, 228, 230), 0.12)),  # cool water
+    "grateful":    dict(glow=0.22, contrast=0.96, colour=1.05, tint=((255, 226, 190), 0.06)),
+    "hopeful":     dict(glow=0.22, contrast=0.98, colour=1.05, tint=((255, 220, 176), 0.06)),
 }
-PLAIN = dict(glow=0, contrast=1, colour=1, tint=None, shade=25)
+PLAIN = dict(glow=0, contrast=1, colour=1, tint=None)
 
 
 # The same photo at another time of day, for "Light follows the day". By day it stays as it is.
 LIGHT = {
-    "dawn": dict(contrast=0.97, colour=0.95, tint=((186, 202, 238), 0.10), shade=10),
-    "dusk": dict(contrast=1.0, colour=1.08, tint=((255, 196, 142), 0.12), shade=8),
-    "night": dict(contrast=0.95, colour=0.85, tint=((146, 168, 222), 0.14), shade=60),
+    "dawn": dict(contrast=0.97, colour=0.95, tint=((186, 202, 238), 0.10)),
+    "dusk": dict(contrast=1.0, colour=1.08, tint=((255, 196, 142), 0.12)),
+    "night": dict(contrast=0.95, colour=0.85, tint=((146, 168, 222), 0.14), shade=40),
 }
 
 
@@ -447,9 +449,10 @@ def soften(im: Image.Image, glow, contrast, colour, tint) -> Image.Image:
     return im
 
 
+# ── the colour of the text ───────────────────────────────────────────
 @dataclass(frozen=True)
 class Ink:
-    """The colours of the text: light on most photos, dark on bright ones."""
+    """The colours of the text: light or dark, in shades that go with the photo."""
     dark: bool
     white: tuple
     soft: tuple
@@ -457,30 +460,89 @@ class Ink:
     accent: tuple
 
 
-LIGHT_INK = Ink(False, (255, 253, 247), (238, 234, 224), (232, 227, 216), (242, 216, 166))
-DARK_INK = Ink(True, (28, 24, 22), (48, 42, 38), (54, 47, 42), (74, 46, 12))
-
-# How bright (0-255) the photo is where the text goes decides which ink it gets: the one that
-# needs the photo changed the least.
-LIGHT_MIN = 168  # dark text: the darkest tenth behind it is lifted to this
-SHADE_MAX = 106  # light text: the brightest tenth behind it is brought down to this
-MIN_SHADE = 30  # 0-255, the least shade behind light text
+LINEAR = [v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in range(256)]
 
 
-def choose_ink(levels) -> tuple[Ink, float]:
-    """The ink for a photo, and how much white or black (0-255) goes behind the text.
-    levels: how bright the photo is there, as a list of 0-255."""
-    levels = sorted(levels)
-    low, high = levels[int(len(levels) * 0.1)], levels[int(len(levels) * 0.9)]
-    lift = max(0, 255 * (LIGHT_MIN - low) / max(255 - low, 1))
-    shade = max(MIN_SHADE, 255 * (1 - SHADE_MAX / max(high, 1)))
-    return (DARK_INK, lift) if lift < shade else (LIGHT_INK, shade)
+def luminance(rgb) -> float:
+    return 0.2126 * LINEAR[rgb[0]] + 0.7152 * LINEAR[rgb[1]] + 0.0722 * LINEAR[rgb[2]]
+
+
+def contrast(a: float, b: float) -> float:
+    """Between two luminances, from 1 to 21, as WCAG counts it."""
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+
+def _hls(hue, light, colour) -> tuple:
+    return tuple(round(v * 255) for v in colorsys.hls_to_rgb(hue % 1, light, colour))
+
+
+class Tones:
+    """Picks the text colours for a photo: cream or a deep shade of the photo's own colour, whichever stands
+    out more, and an accent that differs from it. The photo itself is left as it is."""
+
+    def __init__(self, im: Image.Image, text_side="right", accent=None):
+        W, H = self.size = im.size
+        centre = CENTRES.get(text_side, 0.70)
+        self.x = int(W * (centre - 0.18)), int(W * (centre + 0.18))
+        self.im = im.crop((self.x[0], 0, self.x[1], H)).resize((48, 90), Image.BOX)
+        r, g, b = self.im.resize((1, 1), Image.BOX).getpixel((0, 0))
+        hue, _, colour = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+        warm = hue < 0.19 or hue > 0.88
+        grey = colour < 0.10
+        deep = 0.62 if hue < 0.75 else (0.9 if warm else hue)  # what is used where the photo has no colour of its own
+        own = min(0.75, 0.35 + colour) if not grey else 0.35
+        hue = deep if grey else hue
+        self.light = Ink(False, (255, 253, 247), (255, 251, 242), (247, 241, 228),
+                         accent or ((255, 233, 190) if grey or not warm else (255, 240, 208)))
+        self.dark = Ink(True, _hls(hue, 0.075, own), _hls(hue, 0.10, own), _hls(hue, 0.12, own),
+                        _hls(0.02 if grey or not warm else 0.94, 0.17, 0.75))
+        self.fixed = accent is not None
+        self.main = self.light if self.fixed else self._better(0.08, 0.92)[0]
+        self.bands = []  # (top, bottom, dark, how much of a halo the letters need there)
+
+    def _levels(self, top, bottom):
+        top = max(0, min(88, int(top * 90)))
+        part = self.im.crop((0, top, 48, max(top + 2, min(90, math.ceil(bottom * 90)))))
+        data = part.tobytes()
+        levels = sorted(luminance(data[i:i + 3]) for i in range(0, len(data), 3))
+        return levels[len(levels) // 10], levels[len(levels) * 9 // 10]
+
+    def _better(self, top, bottom):
+        """The ink that stands out more there, and by how much each does against the least kind parts."""
+        low, high = self._levels(top, bottom)
+        light, dark = contrast(luminance(self.light.white), high), contrast(low, luminance(self.dark.white))
+        return (self.dark if dark > light else self.light), light, dark
+
+    def clear(self) -> float:
+        """How well a text would stand out here: the contrast of its weakest part, for a usual layout."""
+        return min(max(self._better(*part)[1:]) for part in ((0.18, 0.28), (0.29, 0.55), (0.60, 0.82)))
+
+    def at(self, top, bottom) -> Ink:
+        """For a block of text between these heights in pixels. It keeps to the ink of the block above it (or else the
+        main one) unless the other is clearly better."""
+        H = self.size[1]
+        better, light, dark = self._better(top / H, bottom / H)
+        ink = self.main
+        if not self.fixed and better is not ink and max(light, dark) > 1.3 * min(light, dark) and min(light, dark) < (3 if self.bands else 4.5):
+            ink = better
+        self.main = ink
+        reached = dark if ink.dark else light
+        self.bands.append((int(top), int(bottom), ink.dark, max(0.0, min(1.0, (6 - reached) / 4))))
+        if reached < 4.5:  # no fainter shades where every bit counts
+            ink = replace(ink, soft=ink.white, muted=ink.white)
+        return ink
+
+
+def best_side(im: Image.Image) -> str:
+    """For "auto": right, or the centre where the text stands out clearly better. Never left, where most have their icons."""
+    right, centre = (Tones(im, side).clear() for side in ("right", "centre"))
+    return "centre" if right < 4.5 and centre > 1.25 * right else "right"
 
 
 CENTRES = {"left": 0.30, "centre": 0.50, "right": 0.70}  # of the text column
 
 
-def photo_background(path: Path, size, text_side="right", finish=PLAIN, light="day"):
+def photo_background(path: Path, size, finish=PLAIN, light="day") -> Image.Image:
     W, H = size
     im = Image.open(path).convert("RGB")
     s = max(W / im.width, H / im.height)
@@ -489,22 +551,10 @@ def photo_background(path: Path, size, text_side="right", finish=PLAIN, light="d
     im = im.crop((l, t, l + W, t + H))
     im = soften(im, finish["glow"], finish["contrast"], finish["colour"], finish["tint"])
     im = im.convert("RGB")
-    im = Image.blend(im, Image.new("RGB", size), finish["shade"] / 255)
     if now := LIGHT.get(light):
         im = soften(im, 0, now["contrast"], now["colour"], now["tint"])
-        im = Image.blend(im, Image.new("RGB", size), now["shade"] / 255)
-
-    # One even veil centred on the text column: black behind light text, white behind dark text.
-    centre = CENTRES.get(text_side, 0.70)
-    col = im.crop((int(W * (centre - 0.2)), int(H * 0.08), int(W * (centre + 0.2)), int(H * 0.92)))
-    ink, alpha = choose_ink(col.convert("L").resize((40, 40), Image.BOX).tobytes())
-    soft = Image.new("L", (256, 1))
-    for x in range(256):
-        inward = {"right": centre - x / 255, "left": x / 255 - centre}.get(text_side, abs(x / 255 - centre))
-        away = min(1, max(0.0, inward - 0.20) / 0.48)  # full from the screen edge past the text, then fades out
-        soft.putpixel((x, 0), int(alpha * (1 - away ** 2 * (3 - 2 * away))))
-    im.paste((255, 255, 255) if ink.dark else (0, 0, 0), (0, 0), soft.resize(size, Image.BICUBIC))
-    return im, ink
+        im = Image.blend(im, Image.new("RGB", size), now.get("shade", 0) / 255)
+    return im
 
 
 def _box(over: Image.Image) -> list:
@@ -512,43 +562,43 @@ def _box(over: Image.Image) -> list:
     return [round(v / n, 4) for v, n in zip(over.getchannel("A").getbbox() or (0, 0, W, H), (W, H, W, H))]
 
 
-def text_shadow(img: Image.Image, over: Image.Image, dark=False):
-    """A soft shadow right behind light letters, or a soft glow behind dark ones, so the photo itself is changed less."""
+def halo(img: Image.Image, over: Image.Image, bands):
+    """A faint, wide haze around letters that would not stand out enough by their colour alone: never a hard
+    shadow, and none at all where the colour is enough."""
     W, H = img.size
-    letters = over.getchannel("A").resize((W // 2, H // 2), Image.BOX)
-    for radius, strength in ((H / 135, 0.75), (H / 540, 0.45)):
-        shadow = letters.filter(ImageFilter.GaussianBlur(radius / 2)).point(lambda v: int(v * strength))
-        img.paste((255, 255, 255) if dark else (0, 0, 0), (0, 0), shadow.resize((W, H), Image.BILINEAR))
+    letters = over.getchannel("A").resize((W // 4, H // 4), Image.BOX)
+    for dark in (False, True):
+        need = Image.new("L", letters.size)
+        for top, bottom, is_dark, much in bands:
+            if is_dark == dark and much:
+                need.paste(int(255 * HALO * much), (0, top // 4, W // 4, bottom // 4))
+        if need.getbbox():
+            haze = ImageChops.multiply(letters, need).filter(ImageFilter.GaussianBlur(H / 4 / 90))
+            haze = haze.point(lambda v: min(int(255 * HALO), int(v * 1.6)))
+            img.paste((255, 252, 246) if dark else (10, 16, 28), (0, 0), haze.resize((W, H), Image.BICUBIC))
+
+
+HALO = 0.38  # the most of it there may be
 
 
 # ── layout / render ──────────────────────────────────────────────────
-def _ornament(draw, cx, cy, w, accent, s):
-    draw.line([(cx - w / 2, cy), (cx - s * 1.8, cy)], fill=accent + (110,), width=max(1, s // 6))
-    draw.line([(cx + s * 1.8, cy), (cx + w / 2, cy)], fill=accent + (110,), width=max(1, s // 6))
-    for rot in (0, 45):
-        pts = [(cx + s * math.cos(math.radians(rot + 45 + 90 * k)),
-                cy + s * math.sin(math.radians(rot + 45 + 90 * k))) for k in range(4)]
-        draw.polygon(pts, outline=accent + (220,))
-
-
-def text_fonts(language, style="elegant"):
+def text_fonts(language, style="modern"):
     """name -> font at a size, for the parts of the wallpaper that aren't Arabic. The Bangla letters are
     larger than the Latin ones at the same size."""
     if language == "bn":
-        return {"label": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 1.28)),
-                "small": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 1.28)),
+        return {"small": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 1.28)),
                 "meaning": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 0.82)),
                 "hadith": lambda n: arfont("TiroBangla-Regular.ttf", round(n * 0.82))}
     meaning, hadith, grow = {  # the last makes them look equally large
         "classic": ("Marcellus-Regular.ttf", "Marcellus-Regular.ttf", 0.86),
-        "modern": ("Inter-Regular.ttf", "Inter-Regular.ttf", 0.76),
-    }.get(style, ("CormorantGaramond-MediumItalic.ttf", "CormorantGaramond-Medium.ttf", 1))
-    return {"label": lambda n: font("Inter-SemiBold.ttf", round(n)), "small": lambda n: font("Inter-Regular.ttf", round(n)),
+        "elegant": ("CormorantGaramond-MediumItalic.ttf", "CormorantGaramond-Medium.ttf", 1),
+    }.get(style, ("Inter-Regular.ttf", "Inter-Regular.ttf", 0.8))
+    return {"small": lambda n: font("Inter-Regular.ttf", round(n)),
             "meaning": lambda n: font(meaning, round(n * grow)), "hadith": lambda n: font(hadith, round(n * grow))}
 
 
 def grade_lines(d, sel, f, width):
-    return wrap(d, sel.hadith["grade"].upper(), f, width) if sel.hadith_grade and sel.hadith.get("grade") else []
+    return wrap(d, sel.hadith["grade"], f, width) if sel.hadith_grade and sel.hadith.get("grade") else []
 
 
 def fit_text(d, sel: Selection, size):
@@ -557,24 +607,26 @@ def fit_text(d, sel: Selection, size):
     col_w, fonts = int(W * 0.36), text_fonts(sel.language, sel.font)
     for scale in (1.0, 0.92, 0.85, 0.78, 0.72, 0.66, 0.6):
         u = H / 1080 * scale
-        f_lab, f_lab2, f_ref = fonts["label"](15 * u), fonts["small"](15 * u), fonts["small"](13 * u)
+        f_ref = fonts["small"](15 * u)
         f_ar = arfont("AmiriQuran.ttf", round(46 * u))
         f_mean, f_had = fonts["meaning"](31 * u), fonts["hadith"](27 * u)
 
         ar_lines = wrap(d, sel.ayah["arabic"], f_ar, col_w)
-        mean_lines = wrap(d, quoted(sel.ayah["meaning"]), f_mean, col_w * 0.92)
+        mean_lines = wrap(d, sel.ayah["meaning"], f_mean, col_w * 0.92)
         had_lines = wrap(d, sel.hadith["text"], f_had, col_w * 0.92)
         grade = grade_lines(d, sel, f_ref, col_w * 0.8)
         more = 0.32 if sel.language == "bn" else 0
         lh_ar, lh_mean, lh_had = 2.1 * f_ar.size, (1.32 + more) * f_mean.size, (1.36 + more) * f_had.size
         gap = 34 * u * (1.2 if sel.language == "bn" else 1)
-        total = (f_lab.size * 1.8 + f_lab2.size * 1.6 + gap * 1.4 + len(ar_lines) * lh_ar + gap * 0.9
-                 + len(mean_lines) * lh_mean + gap * 0.5 + f_ref.size + gap * 1.6 + 14 * u + gap * 1.1
-                 + f_ref.size * 1.8 + len(had_lines) * lh_had + gap * 0.5 + f_ref.size
-                 + len(grade) * f_ref.size * 1.7)
+        total = (len(ar_lines) * lh_ar + gap * 1.0 + len(mean_lines) * lh_mean + gap * 0.4 + f_ref.size
+                 + gap * 2.2 + len(had_lines) * lh_had + gap * 0.4 + f_ref.size + len(grade) * f_ref.size * 1.7)
         if total <= H * 0.82:
             break
-    return u, total, (f_lab, f_lab2, f_ar, f_mean, f_had, f_ref), (ar_lines, mean_lines, had_lines, grade), (lh_ar, lh_mean, lh_had)
+    # evened out only now, since that never changes how many lines there are
+    ar_lines = wrap_even(d, sel.ayah["arabic"], f_ar, col_w)
+    mean_lines = wrap_even(d, sel.ayah["meaning"], f_mean, col_w * 0.92)
+    had_lines = wrap_even(d, sel.hadith["text"], f_had, col_w * 0.92)
+    return u, total, (f_ar, f_mean, f_had, f_ref), (ar_lines, mean_lines, had_lines, grade), (lh_ar, lh_mean, lh_had), gap
 
 
 def fit_one(d, sel: Selection, size):
@@ -582,20 +634,22 @@ def fit_one(d, sel: Selection, size):
     W, H = size
     col_w, fonts, ayah = int(W * 0.38), text_fonts(sel.language, sel.font), sel.what == "ayah"
     arabic = sel.ayah["arabic"] if ayah else sel.hadith.get("ar", "") if sel.hadith_arabic else ""
+    words = sel.ayah["meaning"] if ayah else sel.hadith["text"]
     for scale in (1.0, 0.92, 0.85, 0.78, 0.72, 0.66, 0.6, 0.54, 0.48):
         k = H / 1080
         u = k * scale
-        f_ar = arfont("AmiriQuran.ttf", round(74 * u)) if ayah else arfont("Amiri-Regular.ttf", round(50 * u))
-        f_text = fonts["meaning"](40 * u) if ayah else fonts["hadith"]((38 if arabic else 47) * u)
-        ar = wrap_even(d, arabic, f_ar, col_w) if arabic else []
-        text = wrap_even(d, quoted(sel.ayah["meaning"]) if ayah else sel.hadith["text"], f_text, col_w * 0.94)
+        f_ar = arfont("AmiriQuran.ttf", round(62 * u)) if ayah else arfont("Amiri-Regular.ttf", round(50 * u))
+        f_text = fonts["meaning"](34 * u) if ayah else fonts["hadith"]((38 if arabic else 47) * u)
+        ar = wrap(d, arabic, f_ar, col_w) if arabic else []
+        text = wrap(d, words, f_text, col_w * 0.94)
         grade = [] if ayah else grade_lines(d, sel, fonts["small"](16 * k), col_w * 0.8)
         lh_ar, lh_text = (2.05 if ayah else 1.7) * f_ar.size, (1.62 if sel.language == "bn" else 1.3) * f_text.size
         gap = (46 if ayah else 38) * u * (1.35 if sel.language == "bn" else 1)
-        total = (70 * k + (66 if ar else 88) * k + len(ar) * lh_ar + (gap if ar else 0) + len(text) * lh_text + gap * 1.1
+        total = (len(ar) * lh_ar + (gap if ar else 0) + len(text) * lh_text + gap * 0.8
                  + 17 * k + len(grade) * 28 * k)
         if total <= H * 0.8:
             break
+    ar, text = wrap_even(d, arabic, f_ar, col_w) if arabic else [], wrap_even(d, words, f_text, col_w * 0.94)
     return k, total, f_ar, f_text, ar, text, lh_ar, lh_text, gap, grade
 
 
@@ -603,7 +657,7 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
                      content=None, hijri_offset=-1, shuffle=0, background: Path | None = None,
                      text_side="right", seen=(), soft=True, what="both", short=False,
                      language="en", hadith_arabic=True, hadith_grade=False, light="day", mood2=None,
-                     text_font="elegant") -> tuple[Image.Image, Selection]:
+                     text_font="modern") -> tuple[Image.Image, Selection]:
     content = content or load_content(language=language)
     hijri = to_hijri(day, hijri_offset)
     sel = select(short_texts(content) if short else content, day, hijri, mood, shuffle, seen, language, mood2)
@@ -612,11 +666,12 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
     W, H = size
 
     if background:
-        bg, ink = photo_background(background, size, text_side,
-                                      FINISH.get(mood, PLAIN) if soft else PLAIN, light)
+        bg = photo_background(background, size, FINISH.get(mood, PLAIN) if soft else PLAIN, light)
+        text_side = best_side(bg) if text_side == "auto" else text_side
+        tones = Tones(bg, text_side)
     else:
-        bg, ink = generated_background(size, seed=day.isoformat())
-    WHITE, SOFT, MUTED, accent = ink.white, ink.soft, ink.muted, ink.accent
+        bg, gold = generated_background(size, seed=day.isoformat())
+        tones = Tones(bg, text_side, gold)
     img = bg.convert("RGBA")
     over = Image.new("RGBA", size, (0, 0, 0, 0))
     d = ImageDraw.Draw(over)
@@ -625,6 +680,13 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
     cx = int(W * CENTRES.get(text_side, 0.70))
 
     y = 0.0
+
+    def colours(high):
+        """The colours for the next block of text, which is this high."""
+        nonlocal WHITE, SOFT, MUTED, accent
+        ink = tones.at(y - 8 * H / 1080, y + high)
+        WHITE, SOFT, MUTED, accent = ink.white, ink.soft, ink.muted, ink.accent
+    WHITE = SOFT = MUTED = accent = (0, 0, 0)
 
     def centered(s, f, fill, tracking=0.0):
         nonlocal y
@@ -652,91 +714,66 @@ def render_wallpaper(day: dt.date, mood: str | None, size=(1920, 1080), *,
                 f_sym.draw(over, x, y - f.size * 0.30, "ﷺ", accent + (255,))
                 x += sw
 
-    hy, hm, hd = hijri
-    line1 = f"{day.strftime('%A').upper()}  ·  {hd} {HIJRI_MONTHS[hm - 1].upper()} {hy}"
-    line2 = day.strftime("%d %B %Y").lstrip("0").upper()
-    if language == "bn":
-        w = bangla_words()
-        line1 = f"{w['days'][day.weekday()]}  ·  {bangla_digits(hd)} {w['hijri'][hm - 1]} {bangla_digits(hy)}"
-        line2 = f"{bangla_digits(day.day)} {w['months'][day.month - 1]} {bangla_digits(day.year)}"
-    if sel.label:
-        line2 += "  ·  " + sel.label.upper()
     fonts = text_fonts(language, text_font)
 
     if sel.what != "both":
         k, total, f_ar, f_text, ar_lines, lines, lh_ar, lh_text, gap, grade = fit_one(d, sel, size)
-        f_lab, f_lab2 = fonts["label"](18 * k), fonts["small"](16 * k)
+        f_ref = fonts["small"](18 * k)
         y = (H - total) / 2
-        centered(line1, f_lab, accent + (255,), 2.8 * k)
-        y += 35 * k
-        centered(line2, f_lab2, MUTED + (255,), 2.1 * k)
-        y += 35 * k
-        _ornament(d, cx, y + 30 * k, col_w * 0.42, accent, int(7 * k))
-        y += (66 if ar_lines else 88) * k  # Arabic letters start lower in their line
+        if ar_lines:
+            colours(len(ar_lines) * lh_ar)
         for ln in ar_lines:
             centered(ln, f_ar, WHITE + (255,))
             y += lh_ar
         if ar_lines:
             y += gap
+        colours(len(lines) * lh_text + gap * 0.8 + (30 + len(grade) * 28) * k)
         f_sym = arfont("Amiri-Regular.ttf", f_text.size)
         for ln in lines:
-            hadith_line(ln, f_text, f_sym, SOFT + (255,) if ar_lines else WHITE + (235,))
+            hadith_line(ln, f_text, f_sym)
             y += lh_text
-        y += gap * 1.1
-        centered(sel.shown[0]["ref"].upper(), f_lab2, MUTED + (255,), 2.1 * k)
+        y += gap * 0.8
+        centered(sel.shown[0]["ref"], f_ref, MUTED + (255,))
         for ln in grade:
             y += 28 * k
-            centered(ln, f_lab2, accent + (230,), 2.1 * k)
+            centered(ln, f_ref, accent + (255,))
         sel.box = _box(over)
-        text_shadow(img, over, ink.dark)
+        halo(img, over, tones.bands)
         img.alpha_composite(over)
         return img.convert("RGB"), sel
 
-    u, total, fonts, lines, heights = fit_text(d, sel, size)
-    f_lab, f_lab2, f_ar, f_mean, f_had, f_ref = fonts
+    u, total, fonts, lines, heights, gap = fit_text(d, sel, size)
+    f_ar, f_mean, f_had, f_ref = fonts
     ar_lines, mean_lines, had_lines, grade = lines
     lh_ar, lh_mean, lh_had = heights
     f_sym = arfont("Amiri-Regular.ttf", round(27 * u))
-    trk, gap = 2.6 * u, 34 * u * (1.2 if language == "bn" else 1)
 
+    # The Arabic, its meaning and where it is from; then the same for the hadith. Nothing else.
     y = (H - total) / 2
-    centered(line1, f_lab, accent + (255,), trk)
-    y += f_lab.size * 1.8
-    centered(line2, f_lab2, MUTED + (255,), trk * 0.8)
-    y += f_lab2.size * 1.6 + gap * 1.4
-
+    colours(len(ar_lines) * lh_ar + gap + len(mean_lines) * lh_mean + f_ref.size)
     for ln in ar_lines:
         centered(ln, f_ar, WHITE + (255,))
         y += lh_ar
-    y += gap * 0.9
+    y += gap * 1.0
     for ln in mean_lines:
         centered(ln, f_mean, SOFT + (255,))
         y += lh_mean
-    y += gap * 0.5
-    centered(sel.ayah["ref"].upper(), f_ref, MUTED + (255,), trk * 0.8)
-    y += f_ref.size + gap * 1.6
+    y += gap * 0.4
+    centered(sel.ayah["ref"], f_ref, MUTED + (255,))
+    y += f_ref.size + gap * 2.2
 
-    _ornament(d, cx, y + 7 * u, col_w * 0.42, accent, int(7 * u))
-    y += 14 * u + gap * 1.1
-
-    about = sel.hadith_reason if sel.mood and sel.hadith_reason in (sel.mood, mood2) else None
-    head, of_mood = "HADITH", (about or "").upper()
-    if language == "bn":
-        head, of_mood = bangla_words()["hadith"], bangla_words()["labels"].get(about)
-    centered(head + (f"  ·  {of_mood}" if of_mood else ""),
-             f_lab, accent + (230,), trk)
-    y += f_ref.size * 1.8
+    colours(len(had_lines) * lh_had + gap * 0.4 + f_ref.size * (1 + 1.7 * len(grade)))
     for ln in had_lines:
         hadith_line(ln, f_had, f_sym)
         y += lh_had
-    y += gap * 0.5
-    centered(sel.hadith["ref"].upper(), f_ref, MUTED + (255,), trk * 0.8)
+    y += gap * 0.4
+    centered(sel.hadith["ref"], f_ref, MUTED + (255,))
     for ln in grade:
         y += f_ref.size * 1.7
-        centered(ln, f_ref, accent + (230,), trk * 0.8)
+        centered(ln, f_ref, accent + (255,))
 
     sel.box = _box(over)
-    text_shadow(img, over, ink.dark)
+    halo(img, over, tones.bands)
     img.alpha_composite(over)
     return img.convert("RGB"), sel
 

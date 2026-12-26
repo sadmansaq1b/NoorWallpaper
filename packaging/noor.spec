@@ -48,7 +48,7 @@ if sys.platform == "win32":
 
 icon = str(ROOT / "packaging" / ("noor.ico" if sys.platform == "win32" else "noor.png"))
 a = Analysis([str(ROOT / "packaging" / "app.py")], pathex=[str(ROOT)], datas=datas,
-             hiddenimports=["wallpaper_core", "widget", "prayer", "weather", "icons",
+             hiddenimports=["wallpaper_core", "library", "widget", "prayer", "weather", "icons",
                             "PIL._tkinter_finder"], excludes=["numpy", "unittest", "pydoc", "test"])
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="NoorWallpaper", console=False, upx=False,
           icon=icon, version=info)

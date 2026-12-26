@@ -4,8 +4,8 @@
 
 **A reminder on your screen, and nothing running behind it that you would notice.**
 
-Every day, a new wallpaper in Arabic with English or Bangla (বাংলা): a short ayah and a hadith on
-computers, one of the two on phones.
+Every day, a new wallpaper in Arabic with English or Bangla (বাংলা): a short ayah, with a hadith
+below it if you want one.
 The picks follow the Hijri date and your mood. For Windows, macOS, Linux and Android.
 
 Noor is a still picture, not a live wallpaper: no video, no animation, no 3D engine and no browser inside.
@@ -29,6 +29,8 @@ Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qa
 
 ![The Noor window: today's wallpaper, the moods, and a colour and feel to go with them](docs/window.png)
 
+![The Wallpapers page: a set for this moment, and the categories in the shape of Noor's sign](docs/wallpapers.png)
+
 ![The Widgets page: a clock, prayer times and a dhikr counter lined up on the wallpaper](docs/widgets.png)
 
 - 1,128 texts: 800 Quran passages and 328 ahadith, tagged by mood and occasion (Jumu'ah,
@@ -36,8 +38,8 @@ Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qa
   It remembers what it has shown, so you see new ones before repeats
 - The photo answers your mood: soft pastel light for anxious, warm sun for sad, glowing evenings for
   lonely, open roads for unmotivated. Tender moods also get a softer, warmer finish
-- The text is light on dark photos and dark on bright ones. Noor measures the photo behind the words and
-  picks the colour that lets the photo stay closest to how it was taken
+- The photo is never darkened for the text. The text takes its colour from the photo instead: cream where it is
+  dark, a deep shade of the photo's own colour where it is bright, chosen for the ayah and the hadith apart
 - In Bangla there are 839 of these texts: 633 passages and 206 ahadith, from published translations, word for word
 - Next prayer time, sehri and iftar, and days to Ramadan in the widget on Windows and Android, worked out on your own device
 - Arabic is pulled from a verified Uthmani text by reference, never typed by hand
@@ -115,18 +117,21 @@ photos and settings. Or without opening the window:
   bright. Click it again to let it go. **Shuffle** brings another text. The round buttons take another photo, copy the
   words with their reference, save the picture in the `saved` folder, open the text on its source site with
   explanation, and keep the wallpaper in your favourites. All of it clears each morning
-- **Wallpapers:** collections (Painted light, Sakinah, Ramadan and Eid, Makkah and Madinah), 13 categories, your
-  favourites and your own photos in one place, with a search for names, places and colours. Click one to see it large
-  with today's text on it, or on the full screen, before you use it. **Use these every day** takes your daily wallpaper
-  from what is listed. In Ramadan and on Eid the wallpapers of those days come by themselves
+- **Wallpapers:** a set for this moment (morning, Friday, evening, night), 16 categories, 12 collections such as By still
+  water and Under the moon, and the days of the year from Jumu'ah to Ramadan and Hajj. Narrow any of them down by colour,
+  time of day and feel, sort them, or search for names, places and colours. **More like it** finds wallpapers close to one
+  you like. Your favourites and your own photos are here too. Click one to see it large with today's text on it, or on
+  the full screen, before you use it. **Use these every day** takes your daily wallpaper from exactly what is listed.
+  In Ramadan and on Eid the wallpapers of those days come by themselves
 - **Widgets** (Windows): a clock, the date, the Hijri date, the next prayer, sehri and iftar, the days to Ramadan, the weather,
   a dhikr counter and a line of your own, straight on the wallpaper, behind your windows. Drag one to any of nine places: they line up
   by themselves, keep the same edges and stay clear of the text. Choose the letters, colour and size. A click on the dhikr counter counts one:
   33 Subhanallah, 33 Al-hamdulillah and 34 Allahu Akbar (Sahih Muslim 596). It is off until you turn it on.
+  The wallpaper itself carries no date, only the text.
   The internet is only used to find your city and, with Weather on, for its weather about once an hour, both from
   [Open-Meteo.com](https://open-meteo.com). The widgets add about 20 MB of RAM while they are on
-- **Settings:** each day shows a short ayah and a hadith. You can choose only ayat, only hadith or one of them each
-  day by turns, allow long texts, choose the letters, put the text left, centre or right, and set
+- **Settings:** each day shows a short ayah alone. You can add a hadith below it (also with a switch on the Widgets page),
+  see only hadith or one of them each day by turns, allow long texts, choose the letters, put the text left, centre or right, and set
   today's Hijri date. **Language** changes the wallpaper to Bangla; the window itself stays in English.
   **Light follows the day** makes the photo cooler at dawn, warmer at sunset and darker at night. The window itself can be night blue, forest green or light, with four accents
 
@@ -152,8 +157,8 @@ When running from source they are in the repo folder.
 
 The easiest way is **Wallpapers**, **Add photos** in the Noor window. You can also put `.jpg`, `.png` or `.webp`
 photos in the `backgrounds` folder yourself. The engine picks one photo
-per day and avoids recent ones. It darkens the text side as much as each photo needs, so the text
-stays readable. The installed app mixes them with the photos it comes with. From source, Noor
+per day and avoids recent ones. It leaves the photo as it is and picks a text colour that
+stands out on it. The installed app mixes them with the photos it comes with. From source, Noor
 uses its own [wallpapers](wallpapers/README.md) until you add some.
 
 For photos that match a mood, put them in a subfolder with the mood's name, for example
@@ -169,17 +174,17 @@ Most of these are in the window under Settings.
 
 | key | default | meaning |
 |---|---|---|
-| `show` | `"both"` | An ayah and a hadith. `"turns"` is an ayah one day and a hadith the next. Or `"ayah"`, `"hadith"` |
+| `show` | `"ayah"` | An ayah alone. `"both"` adds a hadith below it, `"turns"` is an ayah one day and a hadith the next, and there is `"hadith"` |
 | `language` | `"en"` | `"bn"` for Bangla. Only texts with a published Bangla translation are shown |
 | `hadith_arabic` | `true` | Show the Arabic of a hadith that is alone on the wallpaper |
 | `hadith_grade` | `false` | Show how authentic a hadith is, such as sahih, below its reference |
 | `light_follows_day` | `false` | Cooler at dawn, warmer at sunset, darker at night |
 | `long_texts` | `false` | `true` also uses the long texts, in smaller letters |
-| `photos` | `"both"` | `"mine"` uses only your photos, `"noor"` only the ones it came with, `"favourites"` the ones with a heart, `"kind:sea"` one category, and `"set:painted"` one collection |
+| `photos` | `"both"` | `"mine"` uses only your photos, `"noor"` only the ones it came with, `"favourites"` the ones with a heart, `"kind:sea"` one category, `"set:moon"` one collection, and `"kind:sea+colour:blue"` both together (all names are in `library.py`) |
 | `favourites` | `[]` | The photos with a heart |
 | `hijri_offset` | `-1` | Days added to the Umm al-Qura date. `-1` matches Bangladesh moon sighting. Use `0` for Saudi dates. |
-| `text_side` | `"right"` | `"left"`, `"centre"` or `"right"` |
-| `text_font` | `"elegant"` | The English letters: also `"classic"` or `"modern"` |
+| `text_side` | `"auto"` | `"left"`, `"centre"` or `"right"`. Auto is right, or the centre where the text stands out better |
+| `text_font` | `"modern"` | The English letters: also `"elegant"` or `"classic"` |
 | `theme`, `accent` | `"night"`, `"gold"` | The colours of the window |
 | `backgrounds_dir` | `"backgrounds"` | Folder with your photos |
 | `check_interval_minutes` | `10` | How often the engine checks for a mood change (the date is checked every minute) |

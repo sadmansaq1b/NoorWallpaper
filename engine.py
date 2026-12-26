@@ -33,6 +33,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import desktop
+import library
 
 VERSION = "1.4.0"
 ROOT = Path(__file__).resolve().parent  # program files: read-only in the installed app
@@ -51,12 +52,12 @@ KEEP_FILES = 3
 HISTORY = 1500  # ids of ayat and ahadith already shown, so 1000+ entries come round before repeats
 
 SHOWS = ("turns", "ayah", "hadith", "both")  # turns: an ayah one day, a hadith the next
-SOURCES = ("both", "mine", "noor", "favourites")  # or a category or collection, such as "kind:sea" or "set:painted"
+SOURCES = ("both", "mine", "noor", "favourites")  # or groups of library.py, such as "kind:sea+colour:blue"
 LANGUAGES = ("en", "bn")
 MOST_PHOTOS = 200
 
 DEFAULT_CONFIG = {
-    "show": "both",
+    "show": "ayah",
     "long_texts": False,
     "language": "en",
     "hadith_arabic": True,
@@ -64,14 +65,14 @@ DEFAULT_CONFIG = {
     "photos": "both",
     "favourites": [],
     "hijri_offset": -1,
-    "text_side": "right",
+    "text_side": "auto",
     "backgrounds_dir": "backgrounds",
     "check_interval_minutes": 10,
     "mood_resets_daily": True,
     "photo_follows_mood": True,
     "soften_photos": True,
     "light_follows_day": False,
-    "text_font": "elegant",
+    "text_font": "modern",
     "theme": "night",
     "accent": "gold",
     "window": None,
@@ -125,15 +126,19 @@ def load_config() -> dict:
                 (HOME / "backgrounds" / m).mkdir(parents=True, exist_ok=True)
     cfg = dict(DEFAULT_CONFIG)
     saved = _read_json(CONFIG_PATH, {})
-    if saved.get("show") == "turns" and "favourites" not in saved:
-        # 1.2 wrote this by itself. Computers show an ayah and a hadith again; By turns is still in Settings
-        saved.update(show="both", favourites=[])
+    if saved and "text_font" not in saved:  # 1.3 and older wrote these by themselves: now an ayah alone, where it reads best
+        if saved.get("show") == "both" or (saved.get("show") == "turns" and "favourites" not in saved):
+            saved["show"] = "ayah"
+        if saved.get("text_side") == "right":
+            saved["text_side"] = "auto"
+        saved["text_font"] = DEFAULT_CONFIG["text_font"]
         _write_json(CONFIG_PATH, saved)
     cfg.update(saved)
     if cfg["show"] not in SHOWS:
-        cfg["show"] = "both"
-    group, _, name = str(cfg["photos"]).partition(":")
-    if cfg["photos"] not in SOURCES and name not in {"kind": KINDS, "set": SETS}.get(group, ()):
+        cfg["show"] = "ayah"
+    if cfg["photos"] == "set:ramadan":
+        cfg["photos"] = "day:ramadan"
+    if cfg["photos"] not in SOURCES and not library.is_group(str(cfg["photos"])):
         cfg["photos"] = "both"
     if cfg["language"] not in LANGUAGES:
         cfg["language"] = "en"
@@ -141,9 +146,9 @@ def load_config() -> dict:
     if cfg["widget"]["fasting"] not in ("off", "ramadan", "always"):
         cfg["widget"]["fasting"] = "off"
     if cfg["text_font"] not in ("elegant", "classic", "modern"):
-        cfg["text_font"] = "elegant"
-    if cfg["text_side"] not in ("left", "centre", "right"):
-        cfg["text_side"] = "right"
+        cfg["text_font"] = "modern"
+    if cfg["text_side"] not in ("auto", "left", "centre", "right"):
+        cfg["text_side"] = "auto"
     return cfg
 
 
@@ -189,13 +194,7 @@ def backgrounds_dir(cfg) -> Path:
     return d if d.is_absolute() else HOME / d
 
 
-KINDS = {"mosques": "Mosques", "sky": "Sky", "sea": "Sea", "lakes": "Lakes", "mountains": "Mountains", "forest": "Forest",
-         "desert": "Desert", "fields": "Fields", "flowers": "Flowers", "paths": "Paths", "mist": "Mist", "night": "Night",
-         "patterns": "Patterns"}
-SETS = {"painted": "Painted light", "quiet": "Sakinah", "ramadan": "Ramadan and Eid", "haramain": "Makkah and Madinah"}
 BOARD = ("mood2", "colour", "feel")  # what the moodboard adds to a mood, all of it optional
-COLOURS = ("blue", "teal", "green", "gold", "rose", "violet", "grey")
-FEELS = ("quiet", "bright", "dark", "nature", "mosques")
 RIWAQ = "https://github.com/mirza-n-islam/Riwaq"
 
 
@@ -206,7 +205,7 @@ def catalog() -> dict[str, dict]:
     own = json.loads((ROOT / "wallpapers" / "kinds.json").read_text(encoding="utf-8"))
     out |= {name: {"kind": kind, "by": "Noor", "sets": ["painted"]} for name, kind in own.items()}
     looks = json.loads((ROOT / "sources" / "looks.json").read_text(encoding="utf-8"))
-    return {name: {**p, "look": looks.get(name, "").split()} for name, p in out.items()}
+    return {name: library.described(name, p, looks.get(name, "").split()) for name, p in out.items()}
 
 
 def about(p: Path) -> dict:
@@ -215,31 +214,21 @@ def about(p: Path) -> dict:
     if not x:
         return {}
     name = Path(x["title"]).stem if x.get("title") and "riwaq" not in x else x.get("title") or p.stem.replace("-", " ").capitalize()
+    if " " not in name:
+        name = name.replace("-", " ")
     name = re.sub(r"\s*\((Unsplash|\d+)\)|\s+\d{6,}$", "", name.replace("_", " ")).strip(" .")
     page = None
     if x.get("riwaq"):
         page = RIWAQ
     elif x.get("title"):
         page = "https://commons.wikimedia.org/wiki/File:" + quote(x["title"])
-    return {"name": name, "by": "Riwaq" if x["by"].startswith("Riwaq") else x["by"], "page": page, "kind": KINDS[x["kind"]]}
+    return {"name": name, "by": "Riwaq" if x["by"].startswith("Riwaq") else x["by"], "page": page, "kind": library.KINDS[x["kind"]]}
 
 
 def fits(p: Path, colour: str | None = None, feel: str | None = None) -> bool:
     """Does it have this colour and this feel?"""
     x = catalog().get(p.stem)
-    if not x:
-        return False
-    look, kind = x["look"], x["kind"]
-    if colour and colour not in look:
-        return False
-    if feel == "nature":
-        return kind not in ("mosques", "patterns")
-    return not feel or feel == kind or feel in look
-
-
-def in_set(p: Path, name: str) -> bool:
-    x = catalog().get(p.stem, {})
-    return name in x.get("sets", ()) or name in x.get("look", ())
+    return bool(x) and all(library.belongs(x, w) for w in (colour and f"colour:{colour}", feel and f"feel:{feel}") if w)
 
 
 def kind_of(p: Path) -> str | None:
@@ -285,15 +274,18 @@ def favourites(cfg) -> list[Path]:
 
 def photos_in(cfg, which: str) -> list[Path]:
     """What the window lists: "both" for all of them, "mine", "noor", "favourites",
-    "kind:sea" or "set:painted"."""
+    or groups of library.py such as "kind:sea+colour:blue". "like:" and a name lists those most like that one."""
     if which == "favourites":
         return favourites(cfg)
     if which == "mine":
         return my_photos(cfg)
-    if which.startswith("kind:"):
-        return [p for p in noor_photos(cfg) if kind_of(p) == which[5:]]
-    if which.startswith("set:"):
-        return [p for p in noor_photos(cfg) if in_set(p, which[4:])]
+    if ":" in which:
+        known, every = catalog(), noor_photos(cfg)
+        if which.startswith("like:"):
+            one = known.get(which.split("+")[0][5:])
+            every = sorted((p for p in every if one and p.stem in known and known[p.stem] is not one),
+                           key=lambda p: -library.likeness(one, known[p.stem]))[:48]
+        return [p for p in every if p.stem in known and library.belongs(known[p.stem], which)]
     return (my_photos(cfg) if which == "both" else []) + noor_photos(cfg)
 
 
@@ -303,7 +295,8 @@ def search(cfg, text: str) -> list[Path]:
 
     def known(p):
         x, a = catalog().get(p.stem, {}), about(p)
-        return " ".join([a.get("name", ""), a.get("kind", ""), *(v for k, v in SETS.items() if in_set(p, k)), *x.get("look", ()),
+        return " ".join([a.get("name", ""), a.get("kind", ""), x.get("words", ""), *(name for name, _, rule in [*library.SETS.values(), *library.DAYS.values(), *library.TIMES.values()] if x and rule(x)),
+                         *(w for w in x.get("look", ()) if w not in ("clear", "cover")),
                          mood_of(p) or "", "" if a else "my photo"]).casefold()
     return [p for p in photos_in(cfg, "both") if all(w in known(p) for w in words)]
 
@@ -327,7 +320,7 @@ def list_for(cfg, st, today: dt.date | None = None) -> list[Path]:
                 return found
         return here
     if not mood and today and cfg["photos"] in ("both", "noor") and is_ramadan_or_eid(cfg, today):
-        return photos_in(cfg, "set:ramadan") or here
+        return photos_in(cfg, "day:ramadan") or here
     return here
 
 
@@ -435,6 +428,9 @@ def choose_background(cfg, st, today: dt.date) -> Path | None:
         by_name.setdefault(_name(cfg, p), p)
     if not by_name:
         return None
+    clear = {n: p for n, p in by_name.items() if "clear" in catalog().get(p.stem, {"look": ["clear"]})["look"]}
+    if len(clear) > 3 and cfg["photos"] != "favourites":  # what comes by itself is easy to read a text on
+        by_name = clear
     recent = st.get("recent_bg") or ([st["bg"]] if st.get("bg") else [])
     used = [n for n in recent if n in by_name][-(len(by_name) * 2 // 3):] if len(by_name) > 1 else []
     pick = random.Random(f"bg|{want}").choice([n for n in by_name if n not in used])
@@ -541,7 +537,7 @@ def light_now(cfg) -> str:
 
 def render_key(cfg, today, st, size, light="day") -> str:
     return (f"{picks_key(cfg, today, st)}|{st.get('bg') or '-'}|{size[0]}x{size[1]}|{cfg['hijri_offset']}"
-            f"|{cfg['text_side']}|{cfg['text_font']}|{'soft' if cfg['soften_photos'] else 'plain'}|{cfg['language']}|{'arabic' if cfg['hadith_arabic'] else '-'}|{'grade' if cfg['hadith_grade'] else '-'}|{light}")
+            f"|{cfg['text_side']}|{cfg['text_font']}|{'soft' if cfg['soften_photos'] else 'plain'}|{cfg['language']}|{'arabic' if cfg['hadith_arabic'] else '-'}|{'grade' if cfg['hadith_grade'] else '-'}|{light}|plain text")
 
 
 def set_wallpaper(path: Path):

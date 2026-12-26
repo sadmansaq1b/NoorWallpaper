@@ -147,11 +147,11 @@ def mood_photos(dest: Path) -> int:
         print(f"  {len(later)} more to fetch slowly, please wait...", flush=True)
         time.sleep(min(120, max(w for _, w in later)))
     for p, _ in later:
-        for attempt in range(4):
+        for attempt in range(6):
             res, wait = fetch_mood_photo(p, dest)
-            if not wait or wait > 300 or attempt == 3:
+            if not wait or wait > 300 or attempt == 5:
                 break
-            time.sleep(wait)
+            time.sleep(wait * (attempt + 1))
         report(p, res)
         failed += res.startswith("FAILED")
         time.sleep(1)
