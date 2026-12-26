@@ -65,7 +65,7 @@ HOURS = {
 SETS = {
     "quiet": ("Sakinah", "The calmest of them all", lambda x: "quiet" in x["look"]),
     "painted": ("Painted light", "Places from a dream", lambda x: "painted" in x["sets"]),
-    "haramain": ("Makkah and Madinah", "The two holy mosques", lambda x: "haramain" in x["sets"]),
+    "haramain": ("Makkah, Madinah", "The two holy mosques", lambda x: "haramain" in x["sets"]),
     "water": ("By still water", "Lakes, shores and slow rivers", lambda x: (x["kind"] in ("lakes", "sea") or _has(x, "river", "reflection", "shore")) and not _night(x)),
     "domes": ("Domes and courtyards", "Stone, shade and open sky", lambda x: x["kind"] == "mosques" or _has(x, "dome", "courtyard", "arch(?:es|way|\\b)", "minaret")),
     "moon": ("Under the moon", "Crescents and moonlit water", lambda x: _has(x, "moon", "crescent")),

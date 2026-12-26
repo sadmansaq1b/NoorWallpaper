@@ -848,7 +848,7 @@ class App:
                 view.create_text(x + self.px(2), cy + h + self.px(7), text=name, anchor="nw", fill=TEXT, font=self.font(13, self.bold))
                 view.create_text(x + self.px(2), cy + h + self.px(25), text=about, anchor="nw", fill=MUTED, font=self.font(11))
             elif name:
-                size = next((n for n in (12, 11, 10) if self.measure(name, n) * self.k <= w + gap * .8), 9)
+                size = next((n for n in (12, 11, 10) if self.measure(name, n) * self.k <= w), 9)
                 view.create_text(x + w / 2, cy + h + self.px(6), text=name, anchor="n", fill=TEXT, font=self.font(size))
         view.yview_moveto(self.place)
         page.update_idletasks()
