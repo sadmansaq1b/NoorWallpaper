@@ -39,7 +39,7 @@ def pack(src: Path, dest: Path, tall: bool, most: int) -> int:
         im = im.crop((left, 0, left + w, im.height))
     if im.width > 1920:
         im = im.resize((1920, round(im.height * 1920 / im.width)), Image.LANCZOS)
-    for quality in (80, 72, 64):
+    for quality in (82, 70, 58):  # a smooth sky is small and shows every loss; a busy photo hides it
         out = io.BytesIO()
         im.save(out, "WEBP", quality=quality, method=4)
         if out.tell() <= most:
@@ -51,7 +51,7 @@ def pack(src: Path, dest: Path, tall: bool, most: int) -> int:
     return out.tell()
 
 
-def pack_all(photos: list[dict], out: Path, tall=False, most=300_000) -> int:
+def pack_all(photos: list[dict], out: Path, tall=False, most=190_000) -> int:
     """Total size in bytes."""
     jobs = []
     for p in photos:
