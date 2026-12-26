@@ -173,10 +173,11 @@ def draw(lines: list[tuple], look, k: float, side="l", colour=None, haze=.6) -> 
         part.paste(mask, (round(x), round(y) - top))
         letters = ImageChops.lighter(letters, part.point(lambda v, a=alpha: v * a // 255))
         y += base - top
-    # A faint, wide haze at most, and none where the colour of the letters is enough
-    dark = sum(strong) < 300
-    shade = letters.filter(ImageFilter.GaussianBlur(9 * k)).point(lambda v: 2 + min(round(42 * haze), round(v * .5 * haze)))
-    out = Image.new("RGBA", out.size, (*((255, 252, 245) if dark else (8, 12, 22)), 0))
+    # Dark letters stand on the photo as it is. Light ones get a faint, wide haze where their colour isn't enough
+    if sum(strong) < 300:
+        haze = 0
+    shade = letters.filter(ImageFilter.GaussianBlur(9 * k)).point(lambda v: 1 + min(round(42 * haze), round(v * .5 * haze)))
+    out = Image.new("RGBA", out.size, (*((8, 12, 22) if haze else (128, 128, 128)), 0))
     out.putalpha(shade)  # never quite 0, so that the whole piece can be taken with the mouse
     over = Image.new("RGBA", out.size, (*strong, 0))
     over.putalpha(letters)

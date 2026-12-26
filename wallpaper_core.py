@@ -563,19 +563,18 @@ def _box(over: Image.Image) -> list:
 
 
 def halo(img: Image.Image, over: Image.Image, bands):
-    """A faint, wide haze around letters that would not stand out enough by their colour alone: never a hard
-    shadow, and none at all where the colour is enough."""
+    """A faint, wide haze around light letters that would not stand out enough by their colour alone: never a hard
+    shadow, and none where the colour is enough or the letters are dark."""
     W, H = img.size
     letters = over.getchannel("A").resize((W // 4, H // 4), Image.BOX)
-    for dark in (False, True):
-        need = Image.new("L", letters.size)
-        for top, bottom, is_dark, much in bands:
-            if is_dark == dark and much:
-                need.paste(int(255 * HALO * much), (0, top // 4, W // 4, bottom // 4))
-        if need.getbbox():
-            haze = ImageChops.multiply(letters, need).filter(ImageFilter.GaussianBlur(H / 4 / 90))
-            haze = haze.point(lambda v: min(int(255 * HALO), int(v * 1.6)))
-            img.paste((255, 252, 246) if dark else (10, 16, 28), (0, 0), haze.resize((W, H), Image.BICUBIC))
+    need = Image.new("L", letters.size)
+    for top, bottom, is_dark, much in bands:
+        if much and not is_dark:
+            need.paste(int(255 * HALO * much), (0, top // 4, W // 4, bottom // 4))
+    if need.getbbox():
+        haze = ImageChops.multiply(letters, need).filter(ImageFilter.GaussianBlur(H / 4 / 90))
+        haze = haze.point(lambda v: min(int(255 * HALO), int(v * 1.6)))
+        img.paste((10, 16, 28), (0, 0), haze.resize((W, H), Image.BICUBIC))
 
 
 HALO = 0.38  # the most of it there may be
