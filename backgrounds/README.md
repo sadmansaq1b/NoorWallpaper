@@ -18,7 +18,7 @@ in the main folder to download both sets below to your own PC. For the public-do
 
 ## Public-domain photos
 
-562 photos from Wikimedia Commons, all released under
+542 photos from Wikimedia Commons, all released under
 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain). Many were first shared on Unsplash
 while its photos were still CC0, before June 2017. The list is in `sources/photos.json`; the Android app has 181 of
 them. CC0 doesn't require credit, but the photographers deserve it.
@@ -43,34 +43,20 @@ them. CC0 doesn't require credit, but the photographers deserve it.
 | Mosques | any day | [HADHERBACH Mosque 12](https://commons.wikimedia.org/wiki/File:HADHERBACH_Mosque_12.jpg) | Ettounsi21 |
 | Mosques | any day | [Minaret de la mosquée marocain à Enta-nord vu du côté](https://commons.wikimedia.org/wiki/File:Minaret_de_la_mosqu%C3%A9e_marocain_%C3%A0_Enta-nord_vu_du_c%C3%B4t%C3%A9.jpg) | Lamine Kane |
 | Mosques | any day | [HagiaSophia1959](https://commons.wikimedia.org/wiki/File:HagiaSophia1959.jpg) | Harry Pot for Anefo )) |
-| Mosques | any day | [Minaret of Sher-Dor Madrasa](https://commons.wikimedia.org/wiki/File:Minaret_of_Sher-Dor_Madrasa.jpg) | Bgag |
 | Mosques | any day | [Courtyard of the Blue Mosque, Istanbul. (54505628417)](https://commons.wikimedia.org/wiki/File:Courtyard_of_the_Blue_Mosque%2C_Istanbul._%2854505628417%29.jpg) | Mustang Joe |
 | Mosques | any day | [Dome of the Rock (11)](https://commons.wikimedia.org/wiki/File:Dome_of_the_Rock_%2811%29.jpg) | From different sites and |
 | Mosques | any day | [Dome of the Rock (4)](https://commons.wikimedia.org/wiki/File:Dome_of_the_Rock_%284%29.jpg) | From different sites and |
 | Mosques | any day | [Istanbul, Turska 17. kolovoza 2025](https://commons.wikimedia.org/wiki/File:Istanbul%2C_Turska_17._kolovoza_2025.jpg) | August Dominus |
-| Mosques | any day | [Inside of King Abdullah I Mosque in Amman, 2023](https://commons.wikimedia.org/wiki/File:Inside_of_King_Abdullah_I_Mosque_in_Amman%2C_2023.jpg) | Makeandtoss |
 | Mosques | any day | [Dome of the Rock (1)](https://commons.wikimedia.org/wiki/File:Dome_of_the_Rock_%281%29.jpg) | From different sites and |
 | Mosques | any day | [Courtyard of the Blue Mosque, Istanbul. (53848799655)](https://commons.wikimedia.org/wiki/File:Courtyard_of_the_Blue_Mosque%2C_Istanbul._%2853848799655%29.jpg) | Mustang Joe |
 | Mosques | any day | [Dome of the Rock (2)](https://commons.wikimedia.org/wiki/File:Dome_of_the_Rock_%282%29.jpg) | From different sites and |
 | Mosques | any day | [The Hagia Sophia Grand Mosque, Istanbul, Türkiye (53807697806)](https://commons.wikimedia.org/wiki/File:The_Hagia_Sophia_Grand_Mosque%2C_Istanbul%2C_T%C3%BCrkiye_%2853807697806%29.jpg) | Mustang Joe |
-| Mosques | any day | [The interior of Çanakkale Onsekiz Mart Üniversite Camisi](https://commons.wikimedia.org/wiki/File:The_interior_of_%C3%87anakkale_Onsekiz_Mart_%C3%9Cniversite_Camisi.jpg) | Abdul Rahman Abdul Kudus |
 | Mosques | any day | [Istanbul 17. kolovoza 2025](https://commons.wikimedia.org/wiki/File:Istanbul_17._kolovoza_2025.jpg) | August Dominus |
-| Mosques | any day | [20190822 Sultan Abdul Samad Jamek Mosque interior-2](https://commons.wikimedia.org/wiki/File:20190822_Sultan_Abdul_Samad_Jamek_Mosque_interior-2.jpg) | Unknown |
-| Mosques | any day | [Sultan Ahmed Mosque Interior, 2024](https://commons.wikimedia.org/wiki/File:Sultan_Ahmed_Mosque_Interior%2C_2024.jpg) | Julian Lupyan |
 | Mosques | any day | [The Blue Mosque - Istanbul, Turkey. (23854423313)](https://commons.wikimedia.org/wiki/File:The_Blue_Mosque_-_Istanbul%2C_Turkey._%2823854423313%29.jpg) | Leandro Centomo |
 | Mosques | any day | [Süleymaniye Mosque viewed from Galata Tower, Istanbul, 2024](https://commons.wikimedia.org/wiki/File:S%C3%BCleymaniye_Mosque_viewed_from_Galata_Tower%2C_Istanbul%2C_2024.jpg) | Julian Lupyan |
 | Mosques | any day | [Historical peninsula and modern skyline of Istanbul](https://commons.wikimedia.org/wiki/File:Historical_peninsula_and_modern_skyline_of_Istanbul.jpg) | Hunanuk |
-| Mosques | any day | [Istanbul mosque](https://commons.wikimedia.org/wiki/File:Istanbul_mosque.jpg) | Bnnst |
-| Mosques | any day | [Interior of the Blue Mosque, Istanbul (53820561620)](https://commons.wikimedia.org/wiki/File:Interior_of_the_Blue_Mosque%2C_Istanbul_%2853820561620%29.jpg) | Mustang Joe |
-| Mosques | any day | [Istanbul - Blue Mosque - 2026-03- p02](https://commons.wikimedia.org/wiki/File:Istanbul_-_Blue_Mosque_-_2026-03-_p02.jpg) | Александр Сигачёв |
-| Mosques | any day | [Islam Khodja Madrasa 07](https://commons.wikimedia.org/wiki/File:Islam_Khodja_Madrasa_07.jpg) | Bgag |
 | Mosques | any day | [Shadirvan of the Bayezid II Mosque](https://commons.wikimedia.org/wiki/File:Shadirvan_of_the_Bayezid_II_Mosque.jpg) | Bernard Gagnon |
 | Mosques | any day | [SüleymaniyeMosqueIstanbul](https://commons.wikimedia.org/wiki/File:S%C3%BCleymaniyeMosqueIstanbul.jpg) | Hunanuk |
-| Mosques | any day | [Dome of Jamh Mosque, Yazd, Iran](https://commons.wikimedia.org/wiki/File:Dome_of_Jamh_Mosque%2C_Yazd%2C_Iran.jpg) | Erik Albers |
-| Mosques | any day | [Bishkek Central Mosque Main Dome](https://commons.wikimedia.org/wiki/File:Bishkek_Central_Mosque_Main_Dome.jpg) | Adi.darkblue |
-| Mosques | any day | [عکس مسجد شاه اصفهان-معماری ایرانی صفویه -سال ۲۰۱۴ میلادی- عکاس مصطفی معراجی - بانک تصاویر رایگان ویکیپدیا 15](https://commons.wikimedia.org/wiki/File:%D8%B9%DA%A9%D8%B3_%D9%85%D8%B3%D8%AC%D8%AF_%D8%B4%D8%A7%D9%87_%D8%A7%D8%B5%D9%81%D9%87%D8%A7%D9%86-%D9%85%D8%B9%D9%85%D8%A7%D8%B1%DB%8C_%D8%A7%DB%8C%D8%B1%D8%A7%D9%86%DB%8C_%D8%B5%D9%81%D9%88%DB%8C%D9%87_-%D8%B3%D8%A7%D9%84_%DB%B2%DB%B0%DB%B1%DB%B4_%D9%85%DB%8C%D9%84%D8%A7%D8%AF%DB%8C-_%D8%B9%DA%A9%D8%A7%D8%B3_%D9%85%D8%B5%D8%B7%D9%81%DB%8C_%D9%85%D8%B9%D8%B1%D8%A7%D8%AC%DB%8C_-_%D8%A8%D8%A7%D9%86%DA%A9_%D8%AA%D8%B5%D8%A7%D9%88%DB%8C%D8%B1_%D8%B1%D8%A7%DB%8C%DA%AF%D8%A7%D9%86_%D9%88%DB%8C%DA%A9%DB%8C%D9%BE%D8%AF%DB%8C%D8%A7_15.jpg) | Mostafameraji |
-| Mosques | any day | [Abu Hanifa Mosque muqarnas](https://commons.wikimedia.org/wiki/File:Abu_Hanifa_Mosque_muqarnas.jpg) | Ayham4002 |
-| Mosques | any day | [عکس مسجد شاه اصفهان-معماری ایرانی صفویه -سال ۲۰۱۴ میلادی- عکاس مصطفی معراجی - بانک تصاویر رایگان ویکیپدیا 17](https://commons.wikimedia.org/wiki/File:%D8%B9%DA%A9%D8%B3_%D9%85%D8%B3%D8%AC%D8%AF_%D8%B4%D8%A7%D9%87_%D8%A7%D8%B5%D9%81%D9%87%D8%A7%D9%86-%D9%85%D8%B9%D9%85%D8%A7%D8%B1%DB%8C_%D8%A7%DB%8C%D8%B1%D8%A7%D9%86%DB%8C_%D8%B5%D9%81%D9%88%DB%8C%D9%87_-%D8%B3%D8%A7%D9%84_%DB%B2%DB%B0%DB%B1%DB%B4_%D9%85%DB%8C%D9%84%D8%A7%D8%AF%DB%8C-_%D8%B9%DA%A9%D8%A7%D8%B3_%D9%85%D8%B5%D8%B7%D9%81%DB%8C_%D9%85%D8%B9%D8%B1%D8%A7%D8%AC%DB%8C_-_%D8%A8%D8%A7%D9%86%DA%A9_%D8%AA%D8%B5%D8%A7%D9%88%DB%8C%D8%B1_%D8%B1%D8%A7%DB%8C%DA%AF%D8%A7%D9%86_%D9%88%DB%8C%DA%A9%DB%8C%D9%BE%D8%AF%DB%8C%D8%A7_17.jpg) | Mostafameraji |
 | Sky | anxious | [Greek Sunrise on the Ionian Sea (28114079594)](https://commons.wikimedia.org/wiki/File:Greek_Sunrise_on_the_Ionian_Sea_%2828114079594%29.jpg) | Mustang Joe |
 | Sky | driven | [Golden mountain (Unsplash)](https://commons.wikimedia.org/wiki/File:Golden_mountain_%28Unsplash%29.jpg) | Anton Repponen repponen |
 | Sky | overwhelmed | [Sunset in Vancouver (Unsplash)](https://commons.wikimedia.org/wiki/File:Sunset_in_Vancouver_%28Unsplash%29.jpg) | Ferdinand Stöhr |
@@ -297,17 +283,11 @@ them. CC0 doesn't require credit, but the photographers deserve it.
 | Forest | angry | [Bare trees at twilight (Unsplash)](https://commons.wikimedia.org/wiki/File:Bare_trees_at_twilight_%28Unsplash%29.jpg) | Amritanshu Sikdar |
 | Forest | angry | [Morning sunlight between trees (Unsplash)](https://commons.wikimedia.org/wiki/File:Morning_sunlight_between_trees_%28Unsplash%29.jpg) | Mike Petrucci |
 | Forest | grateful | [Sun over frosty grass (Unsplash)](https://commons.wikimedia.org/wiki/File:Sun_over_frosty_grass_%28Unsplash%29.jpg) | Grzegorz Mleczek |
-| Forest | angry | [Jardins de Mossèn Costa i Llobera, Barcelona, Spain (Unsplash)](https://commons.wikimedia.org/wiki/File:Jardins_de_Moss%C3%A8n_Costa_i_Llobera%2C_Barcelona%2C_Spain_%28Unsplash%29.jpg) | Igor Ovsyannykov |
 | Forest | angry | [Remote forest path (Unsplash)](https://commons.wikimedia.org/wiki/File:Remote_forest_path_%28Unsplash%29.jpg) | Geran de Klerk |
 | Forest | grateful | [Through the leaves (Unsplash)](https://commons.wikimedia.org/wiki/File:Through_the_leaves_%28Unsplash%29.jpg) | Devil_Jameson RAGE |
-| Forest | angry | [Forest path at sunset (Unsplash)](https://commons.wikimedia.org/wiki/File:Forest_path_at_sunset_%28Unsplash%29.jpg) | Sergei Akulich |
 | Forest | angry | [Forest path with snow (Unsplash)](https://commons.wikimedia.org/wiki/File:Forest_path_with_snow_%28Unsplash%29.jpg) | Daniil Silantev |
-| Forest | grateful | [Kamakura maple leaves (Unsplash)](https://commons.wikimedia.org/wiki/File:Kamakura_maple_leaves_%28Unsplash%29.jpg) | Jérôme Prax |
-| Forest | grateful | [Aerial view of a forest 1 (Unsplash)](https://commons.wikimedia.org/wiki/File:Aerial_view_of_a_forest_1_%28Unsplash%29.jpg) | Maria Mekht |
-| Forest | angry | [Forest 1 (Unsplash)](https://commons.wikimedia.org/wiki/File:Forest_1_%28Unsplash%29.jpg) | Simson Petrol |
 | Forest | grateful | [Autumn trees near asphalt road (Unsplash)](https://commons.wikimedia.org/wiki/File:Autumn_trees_near_asphalt_road_%28Unsplash%29.jpg) | Aaron Burden |
 | Forest | angry | [Sunshine and snowy trees (Unsplash)](https://commons.wikimedia.org/wiki/File:Sunshine_and_snowy_trees_%28Unsplash%29.jpg) | Elisa Coluccia |
-| Forest | angry | [Pine cones on a slope (Unsplash)](https://commons.wikimedia.org/wiki/File:Pine_cones_on_a_slope_%28Unsplash%29.jpg) | Nemanja Sekulic |
 | Forest | angry | [Trees in front of a misty lake (Unsplash)](https://commons.wikimedia.org/wiki/File:Trees_in_front_of_a_misty_lake_%28Unsplash%29.jpg) | Facundo Loza |
 | Forest | angry | [Tall tree corridor (Unsplash)](https://commons.wikimedia.org/wiki/File:Tall_tree_corridor_%28Unsplash%29.jpg) | Chelsea Bock |
 | Forest | angry | [Forest tree shadows (Unsplash)](https://commons.wikimedia.org/wiki/File:Forest_tree_shadows_%28Unsplash%29.jpg) | Simson Petrol |
