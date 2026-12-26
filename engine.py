@@ -216,7 +216,8 @@ def my_photos(cfg) -> list[Path]:
 
 def noor_photos(cfg) -> list[Path]:
     """Every photo that comes with Noor."""
-    return [p for d in background_roots(cfg) for sub in ("", *MOODS) for p in _images(d / sub) if not _own(cfg, p)]
+    return [p for d in background_roots(cfg) if not (FROZEN and d == backgrounds_dir(cfg))
+            for sub in ("", *MOODS) for p in _images(d / sub) if not _own(cfg, p)]
 
 
 def favourites(cfg) -> list[Path]:

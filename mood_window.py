@@ -77,6 +77,7 @@ class App:
         self.busy = False
         self.images = {}  # drawn shapes and icons, by what they are
         self.photos = {}  # small copies of photos, by file and time
+        self.ready = set()  # which of them are there, by file and size
         self.q: queue.Queue = queue.Queue()
         self.hide = None
         self.turn = 0  # goes up with every page, so late work for an old one is dropped
@@ -195,19 +196,24 @@ class App:
         tk.Label(f, image=self.shape(self.px(w), self.px(h), CARD, radius=16), bg=NIGHT, bd=0).place(x=0, y=0)
         return f
 
-    def small(self, path: Path, w, h, radius=14, behind=NIGHT, over=None):
+    @staticmethod
+    def cut(path: Path, w, h):
+        with Image.open(path) as im:
+            im.draft("RGB", (w * 2, h * 2))  # a big photo is read at a smaller size, which is much faster
+            return ImageOps.fit(im.convert("RGB"), (w, h), Image.BILINEAR if im.width > w * 4 else Image.LANCZOS)
+
+    def small(self, path: Path, w, h, radius=14, behind=NIGHT, over=None, cut=None):
         """A photo cut to w by h real pixels."""
         key = (str(path), path.stat().st_mtime_ns, w, h)
         if over is None and key in self.photos:
             return self.photos[key]
-        with Image.open(path) as im:
-            im.draft("RGB", (w * 2, h * 2))  # a big photo is read at a smaller size, which is much faster
-            im = ImageOps.fit(im.convert("RGB"), (w, h), Image.BILINEAR if im.width > w * 4 else Image.LANCZOS)
+        im = cut or self.cut(path, w, h)
         if over:
             over(im)
         out = ImageTk.PhotoImage(self._round(im, radius, behind))
         if over is None:
             self.photos[key] = out
+            self.ready.add((str(path), w, h))
         return out
 
     # ── pages ──
@@ -315,7 +321,7 @@ class App:
         liked = set(engine.favourites(self.cfg))
         view.configure(scrollregion=(0, 0, self.px(INNER), rows * step), yscrollincrement=self.px(40))
         page.update_idletasks()
-        seen, turn, waiting = set(), self.turn, []
+        seen, turn, waiting, reading = set(), self.turn, [], {}
         empty = self.shape(W, H, CARD, radius=14)
         R = self.px(30)
 
@@ -324,10 +330,10 @@ class App:
             if photos[i] in liked:
                 view.create_image(x + W - R, y, image=self.heart(R, True), anchor="nw", tags=(f"heart{i}", "heart"))
 
-        def show(i):
+        def show(i, cut=None):
             p, x, y, tag = photos[i], self.px((i % 4) * (w + gap)), (i // 4) * step, f"photo{i}"
             try:
-                im = self.small(p, W, H)
+                im = self.small(p, W, H, cut=cut)
             except Exception:  # not a picture after all, or gone
                 im = empty
             view.itemconfigure(tag, image=im)
@@ -338,15 +344,30 @@ class App:
                                  font=self.font(11, self.bold), tags=f"word{i}")
             heart(i, x, y)
 
-        def fill():  # only what is in sight and the rows next to it, a few milliseconds each
+        def read(i, p):  # on another thread, so nothing of the window may be touched here
+            try:
+                reading[i] = self.cut(p, W, H)
+            except Exception:
+                reading[i] = False
+
+        def fill():  # only what is in sight and the rows next to it, three at a time
             if turn != self.turn or not view.winfo_exists():
                 return
-            top = max(0, int(view.canvasy(0) // step) - 1)
-            todo = [i for i in range(top * 4, min(len(photos), (top + view.winfo_height() // step + 4) * 4)) if i not in seen]
-            if todo:
-                seen.add(todo[0])
-                show(todo[0])
-                waiting[:] = [view.after(1, fill)]
+            for i in [i for i, cut in reading.items() if cut is not None]:
+                show(i, reading.pop(i) or None)
+            top = int(view.canvasy(0) // step)
+            near = range(max(0, top - 1) * 4, min(len(photos), (top + view.winfo_height() // step + 3) * 4))
+            todo = sorted((i for i in near if i not in seen), key=lambda i: i < top * 4)  # the row above comes last
+            for i in [i for i in todo if (str(photos[i]), W, H) in self.ready]:
+                seen.add(i)
+                todo.remove(i)
+                show(i)
+            for i in todo[:3 - len(reading)]:
+                seen.add(i)
+                reading[i] = None
+                threading.Thread(target=read, args=(i, photos[i]), daemon=True).start()
+            if reading:
+                waiting[:] = [view.after(8, fill)]
             else:
                 waiting.clear()
 
